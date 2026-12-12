@@ -10,9 +10,9 @@ url: "https://developer.oen.tw/products/subscription-api/"
 Subscription API 用來經營訂閱制服務：你先建立**產品**與**方案**，把訂閱頁網址放在自己的網站，消費者在應援的訂閱頁輸入卡片完成訂閱。之後的續扣、試用、方案變更、取消與退款，都可以用 API 管理，並透過 webhook 同步狀態。
 
 > 開始前請確認
-> 
-> -   **需要開通**：網域要開啟 API 串接（開發者模式），操作的 CRM 帳號也要有 Subscription API 金鑰的權限。
-> -   **收單限制**：訂閱的首期扣款目前只支援部分收單機構，不符合時訂閱頁會回 422 `SA047`。開通前請先跟業務人員確認。
+>
+> -   **需要開通**：CRM「訂閱管理」是付費功能，要請應援為網域開通；操作的 CRM 帳號也要有 Subscription API 金鑰的權限。
+> -   **收單限制**：訂閱的首期扣款要由 CyberSource 或藍新（約定信用卡）收單，其他收單機構會回 422 `SA047`。藍新收單時消費者一律走 3D 驗證。開通前請先跟業務人員確認。
 > -   **沒有公開的測試環境**：目前只有正式環境可以使用。
 
 ## 跟 Payment API 的定期定額差在哪
@@ -30,11 +30,11 @@ Subscription API 用來經營訂閱制服務：你先建立**產品**與**方案
 | 訂閱人自助管理 | 無 | 有，訂閱人以 email 驗證碼登入 |
 | 幣別 | 只支援 TWD | TWD |
 | 金鑰 | CRM 產生的 Payment API token | 獨立的 `sub_sk_` 金鑰，可限制權限範圍 |
-| Webhook | 沒有簽章 | 有簽章，17 種事件，可查投遞紀錄並手動重送 |
+| Webhook | 可選擇加上簽章（CRM 產生密鑰），沒有投遞紀錄與手動重送 | 有簽章，17 種事件，可查投遞紀錄並手動重送 |
 
 ## 取得金鑰
 
-1.  確認網域已開啟 API 串接（開發者模式）。新申請的商家預設就是開啟的；舊商家請洽業務人員。沒開時產生金鑰會回 `M002`。
+1.  請應援為網域開通「訂閱管理」（付費功能）。沒開通時 CRM 不會出現「訂閱管理」選單，也無法建立金鑰。開通與否只影響 CRM 的管理頁；已建立的金鑰、既有訂閱的扣款、通知與 Webhook 都照常運作，關閉 API 串接（開發者模式）也不會停用已建立的金鑰。
 2.  進入 CRM「訂閱管理」→「設定」→「API 金鑰」（`/crm/subscription/settings/api-keys`）。你的帳號需要 Subscription API 金鑰的權限。
 3.  建立金鑰並勾選需要的權限範圍（scope）。金鑰格式是 `sub_sk_` 加 32 碼，**只會顯示一次**。
 4.  在同一區的「Webhook」頁（`/crm/subscription/settings/webhooks`）設定接收網址，取得簽章密鑰（`sub_whsec_` 開頭）。
@@ -173,7 +173,7 @@ Header 包含 `OenPay-Signature`、`OenPay-Event-Type`、`OenPay-Event-Id` 與 `
 終端機視窗
 
 ```bash
-# 在本機模擬一個帶簽章的通知，測試你的驗簽程式
+# 在本機模擬一個帶簽章的通知，測試你的驗簽程式（測試資料，不是實際的通知）
 BODY='{"id":"evt_test_0001","type":"payment_intent.succeeded","created":1790000000,"data":{}}'
 T=$(date +%s)
 SIG=$(printf '%s.%s' "$T" "$BODY" | openssl dgst -sha256 -hmac "$OEN_SUBSCRIPTION_WEBHOOK_SECRET" | sed 's/^.* //')
@@ -190,6 +190,9 @@ import express from "express";
 
 const app = express();
 const TOLERANCE_SECONDS = 300;
+const SECRET = process.env.OEN_SUBSCRIPTION_WEBHOOK_SECRET;
+// 沒有密鑰就不啟動：用空字串驗簽，任何人都能算出正確的簽章
+if (!SECRET) throw new Error("OEN_SUBSCRIPTION_WEBHOOK_SECRET 未設定");
 
 // OenPay-Signature: t=<unix 秒>,v1=<hex>[,v1=<hex>]，簽的是 `${t}.${原始 body}`
 function verifySignature(rawBody, header, secret) {
@@ -207,16 +210,26 @@ function verifySignature(rawBody, header, secret) {
   });
 }
 
+// 請接上你的資料庫或可靠的工作佇列：以 event.id（evt_ 開頭） 為唯一鍵保存事件，
+// 已保存過也算成功；保存失敗要拋出錯誤。完成實作前請維持拋錯，不要回報成功。
+async function saveEventOnce(event) {
+  throw new Error("saveEventOnce 尚未實作");
+}
+
 // 驗簽要用原始 body，不要先 JSON.parse
-app.post("/webhooks/oen", express.raw({ type: "application/json" }), (req, res) => {
+app.post("/webhooks/oen", express.raw({ type: "application/json" }), async (req, res) => {
   const rawBody = req.body.toString("utf8");
-  if (!verifySignature(rawBody, req.header("OenPay-Signature"), process.env.OEN_SUBSCRIPTION_WEBHOOK_SECRET)) {
+  if (!verifySignature(rawBody, req.header("OenPay-Signature"), SECRET)) {
     return res.status(400).send("invalid signature");
   }
   const event = JSON.parse(rawBody);
-  // 用 event.id（evt_ 開頭）判斷是否處理過；處理過就直接回 200
+  try {
+    await saveEventOnce(event); // 存好才回 200
+  } catch {
+    return res.sendStatus(503); // 存檔失敗，讓應援重試
+  }
   res.sendStatus(200);
-  // 回應之後再處理出貨、寄信等耗時工作
+  // 出貨、寄信等耗時工作由背景程序處理已保存的事件
 });
 ```
 
@@ -225,6 +238,11 @@ app.post("/webhooks/oen", express.raw({ type: "application/json" }), (req, res) 
 $payload = file_get_contents('php://input');
 $header = $_SERVER['HTTP_OENPAY_SIGNATURE'] ?? '';
 $secret = getenv('OEN_SUBSCRIPTION_WEBHOOK_SECRET');
+// 沒有密鑰就不處理：用空字串驗簽，任何人都能算出正確的簽章
+if ($secret === false || $secret === '') {
+    http_response_code(503);
+    exit('webhook secret not configured');
+}
 
 // OenPay-Signature: t=<unix 秒>,v1=<hex>[,v1=<hex>]，簽的是 "{t}.{原始 body}"
 $t = null;
@@ -246,8 +264,19 @@ if ($t === null || abs(time() - $t) > 300 || !$matched) {
     exit('invalid signature');
 }
 
+// 請接上你的資料庫或可靠的工作佇列：以 $event['id']（evt_ 開頭） 為唯一鍵保存事件，
+// 已保存過也算成功；保存失敗要拋出例外。完成實作前請維持拋出例外，不要回報成功。
+function save_event_once(array $event): void {
+    throw new RuntimeException('save_event_once 尚未實作');
+}
+
 $event = json_decode($payload, true);
-// 用 $event['id']（evt_ 開頭）判斷是否處理過；處理過就直接回 200
+try {
+    save_event_once($event); // 存好才回 200
+} catch (Throwable $error) {
+    http_response_code(503); // 存檔失敗，讓應援重試
+    exit;
+}
 http_response_code(200);
 ```
 
@@ -255,31 +284,46 @@ http_response_code(200);
 import hashlib
 import hmac
 import os
+import re
 import time
 
 from flask import Flask, abort, request
 
 app = Flask(__name__)
+SECRET = os.environ.get("OEN_SUBSCRIPTION_WEBHOOK_SECRET", "")
+# 沒有密鑰就不啟動：用空字串驗簽，任何人都能算出正確的簽章
+if not SECRET:
+    raise RuntimeError("OEN_SUBSCRIPTION_WEBHOOK_SECRET 未設定")
 
 # OenPay-Signature: t=<unix 秒>,v1=<hex>[,v1=<hex>]，簽的是 f"{t}.{原始 body}"
 def verify_signature(payload: bytes, header: str, secret: str) -> bool:
     parts = [p.strip() for p in header.split(",")]
     t = next((p[2:] for p in parts if p.startswith("t=")), "")
     sigs = [p[3:] for p in parts if p.startswith("v1=")]
-    if not t.isdigit() or not sigs:
+    if not re.fullmatch(r"[0-9]{1,12}", t) or not sigs:
+        return False
+    if not all(re.fullmatch(r"[0-9a-fA-F]{64}", s) for s in sigs):
         return False
     if abs(time.time() - int(t)) > 300:
         return False
     expected = hmac.new(secret.encode(), f"{t}.".encode() + payload, hashlib.sha256).hexdigest()
     return any(hmac.compare_digest(expected, s) for s in sigs)
 
+# 請接上你的資料庫或可靠的工作佇列：以 event["id"]（evt_ 開頭） 為唯一鍵保存事件，
+# 已保存過也算成功；保存失敗要拋出例外。完成實作前請維持拋出例外，不要回報成功。
+def save_event_once(event: dict) -> None:
+    raise NotImplementedError("save_event_once 尚未實作")
+
 @app.post("/webhooks/oen")
 def oen_webhook():
     payload = request.get_data()
-    if not verify_signature(payload, request.headers.get("OenPay-Signature", ""), os.environ["OEN_SUBSCRIPTION_WEBHOOK_SECRET"]):
+    if not verify_signature(payload, request.headers.get("OenPay-Signature", ""), SECRET):
         abort(400)
     event = request.get_json()
-    # 用 event["id"]（evt_ 開頭）判斷是否處理過；處理過就直接回 200
+    try:
+        save_event_once(event)  # 存好才回 200
+    except Exception:
+        return "", 503  # 存檔失敗，讓應援重試
     return "", 200
 ```
 
@@ -303,6 +347,8 @@ def oen_webhook():
 | `X022` | 401 | 金鑰缺少、格式錯誤或無效 |
 | `X023` | 403 | 金鑰缺少這個操作需要的 scope |
 | `X011` | 404 | 路徑不存在 |
+| `M002` | 403 | 網域已停用。原本有效的金鑰也會被拒 |
+| `M012` | 422 | 網域的金流服務已停權或暫停。原本有效的金鑰也會被拒 |
 
 ### 訂閱與方案
 

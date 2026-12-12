@@ -32,7 +32,7 @@
     "should_trigger": true
   },
   {
-    "query": "我的程式碼裡面 import 了 @OEN-Tech/oen-payment-mcp-server 但 npm install 一直失敗，好像是 GitHub Packages registry 的問題",
+    "query": "我有應援金流測試帳號，想在 Cursor 接 Payment MCP，商家現在可以申請嗎？",
     "should_trigger": true
   },
   {
@@ -105,6 +105,66 @@
   },
   {
     "query": "我們的應援頁要辦一場路跑活動，想在報名表單多加一個 T-shirt 尺寸欄位，CRM 後台要去哪裡設定？",
+    "should_trigger": false
+  },
+  {
+    "query": "用 AI 架好了商店，想只收應援超商代碼，不希望顯示刷卡。allowedPaymentMethods 夠嗎？",
+    "should_trigger": true
+  },
+  {
+    "query": "應援定期定額第一次扣款失敗，換卡成功後要等哪一個事件才能延長會員？",
+    "should_trigger": true
+  },
+  {
+    "query": "收到 OenPay-Signature，Express 要怎麼留原始 body？重送同一則通知會寄幾封信？",
+    "should_trigger": true
+  },
+  {
+    "query": "應援金流已付的 ATM 退款回 R0003，應該要消費者填銀行資訊嗎？",
+    "should_trigger": true
+  },
+  {
+    "query": "我用應援結帳，測試站成功但正式站 401 A0002，昨天剛輪替過。",
+    "should_trigger": true
+  },
+  {
+    "query": "Can Codex add OEN checkout to my AI-built Next.js shop and run a test without a merchant account?",
+    "should_trigger": true
+  },
+  {
+    "query": "OEN returned I0003 on a saved-card charge. Should I rotate the idempotency key?",
+    "should_trigger": true
+  },
+  {
+    "query": "We use payment-api.testing.oen.tw. Will reusing requestId give me the change-card checkout URL again?",
+    "should_trigger": true
+  },
+  {
+    "query": "Our OEN charge webhook might arrive twice and out of order. Can you review our invoice and fulfilment logic?",
+    "should_trigger": true
+  },
+  {
+    "query": "我在做應援活動的宣傳網站，想替偶像加一個倒數計時器。",
+    "should_trigger": false
+  },
+  {
+    "query": "這張表單是應援 CRM 的會員問卷，幫我把生日欄位換成下拉選單。",
+    "should_trigger": false
+  },
+  {
+    "query": "綠界的定期定額每月扣款失敗，怎麼換卡？",
+    "should_trigger": false
+  },
+  {
+    "query": "My Stripe webhook has duplicate events. Can you verify the Stripe-Signature header in Express?",
+    "should_trigger": false
+  },
+  {
+    "query": "Can Cursor add a generic retry helper for HTTP 409 responses to my inventory sync?",
+    "should_trigger": false
+  },
+  {
+    "query": "We use PAYUNi directly. How do I refund an ATM payment from their merchant dashboard?",
     "should_trigger": false
   }
 ]

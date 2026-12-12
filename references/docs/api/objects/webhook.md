@@ -12,7 +12,7 @@ url: "https://developer.oen.tw/api/objects/webhook/"
 ## HTTP 格式
 
 -   `POST` 到你在 CRM 設定的「交易資料回傳網址位置」。
--   Header 只有 `Content-Type: application/json`。**沒有簽章，也沒有事件編號**。
+-   Header 有 `Content-Type: application/json`、`OenPay-Event-Id`、`OenPay-Delivery-Attempt`；在 CRM 產生簽章密鑰後另外帶 `OenPay-Signature`，驗證方式見[確認通知的真假](../../developers/webhooks.md#%E7%A2%BA%E8%AA%8D%E9%80%9A%E7%9F%A5%E7%9A%84%E7%9C%9F%E5%81%87)。`charge`、`token`、`schedule_subscription` 的 body 沒有事件編號，請依 `OenPay-Event-Id` 的算法由 body 重算；需要開啟的五種通知與 `subscription_card_changed`，body 的 `id` 本身就是事件編號。
 -   用 body 的 `purpose` 分辨是哪一種通知。
 
 | purpose | 什麼時候送 | 預設會送嗎 |
@@ -23,8 +23,11 @@ url: "https://developer.oen.tw/api/objects/webhook/"
 | `refund` | 退款建立、完成或取消 | 要請應援開啟 |
 | `subscription_cancelled` | 定期定額被取消（API 或 CRM） | 要請應援開啟 |
 | `subscription_retry` | 定期定額扣款失敗後，已排定重扣或重扣次數用完 | 要請應援開啟 |
+| `invoice_issued` | API 交易的電子發票開立成功 | 要請應援開啟 |
+| `invoice_voided` | API 交易的電子發票作廢成功 | 要請應援開啟 |
+| `subscription_card_changed` | 消費者在[換卡頁](../change-card-checkout.md)換卡成功 | 會 |
 
-`refund`、`subscription_cancelled`、`subscription_retry` 三種要請應援在後台開啟「Webhook 新版事件」才會送出。
+`refund`、`subscription_cancelled`、`subscription_retry`、`invoice_issued`、`invoice_voided` 五種共用同一個開關，要請應援在後台開啟「Webhook 新版事件」才會送出。開啟後五種都會收到，用不到的請依 `purpose` 略過；不認得的 `purpose` 也請一律略過，不要回錯誤。沒有開啟新版事件也可能收到新的 `purpose`（例如 `subscription_card_changed`）。
 
 ## charge
 
@@ -59,6 +62,8 @@ url: "https://developer.oen.tw/api/objects/webhook/"
 | `failureCode` | `string` | 可能沒有 | 定期定額扣款失敗的原因：`invalid_card_number`、`invalid_cvv`、`expired_card`、`exceeds_credit_limit`、`payment_refused`、`duplicate_payment`、`charge_failed` |
 | `scheduleStatus` | `string` | 可能沒有 | 定期定額狀態：`pending`、`trialing`、`active`、`retrying`、`error`、`cancelled`、`completed` |
 | `nextChargeAt` | `string` | 可能沒有 | 定期定額下次扣款時間。請以[查詢定期定額明細](../get-subscription.md)為準 |
+| `firstPeriodDiscount` | `object` | 可能沒有 | 首期折扣 `{ method, value, label, discountAmount }`，使用首期折扣的第一期才有 |
+| `originalAmount` | `number` | 可能沒有 | 折扣前的每期金額，使用首期折扣的第一期才有 |
 
 ### 範例
 
@@ -153,7 +158,7 @@ url: "https://developer.oen.tw/api/objects/webhook/"
 ```
 
 > 警告
-> 
+>
 > 沒有 API 可以回查 token。這則通知沒收到，token 就拿不回來，只能請消費者重新綁卡。請確認你的接收端穩定，並在 10 秒內回應 2xx。
 
 ## schedule_subscription
@@ -200,6 +205,27 @@ url: "https://developer.oen.tw/api/objects/webhook/"
 }
 ```
 
+## subscription_card_changed
+
+消費者在[換卡頁](../change-card-checkout.md)換卡成功時送出。**不需要開啟「Webhook 新版事件」**，有設定通知網址就會收到。
+
+| 欄位 | 型別 | 出現 | 說明 |
+| --- | --- | --- | --- |
+| `purpose` | `string` | 一定有 | `subscription_card_changed` |
+| `id` | `string` | 一定有 | 換卡請求的 id。同一次換卡的 `id` 固定，可以用來判斷重複 |
+| `transactionId` | `string` | 一定有 | 同 `id`。**不是交易編號** |
+| `merchantId` | `string` | 一定有 | 你的網域名稱 |
+| `success` | `boolean` | 一定有 | 固定是 `true` |
+| `status` | `string` | 一定有 | 固定是 `succeeded` |
+| `subscriptionId` | `string` | 一定有 | 定期定額編號（`S` 開頭） |
+| `period` | `integer` | 可能沒有 | 已扣期數 |
+| `nextChargeAt` | `string` | 可能沒有 | 下次扣款時間。請以[查詢定期定額明細](../get-subscription.md)為準 |
+| `paymentInfo` | `string` | 可能沒有 | 新卡末四碼 |
+| `cardBrand` | `string` | 可能沒有 | 新卡卡別 |
+| `orderId` | `string` | 可能沒有 | 你的訂單編號 |
+| `userId` | `string` | 可能沒有 | 你帶入的會員編號 |
+| `customId` | `string` | 可能沒有 | 你帶入的自訂資料 |
+
 ## refund（需開啟）
 
 | 欄位 | 說明 |
@@ -241,3 +267,45 @@ url: "https://developer.oen.tw/api/objects/webhook/"
 | `failureCode` | 扣款失敗的原因 |
 | `chargeId`、`chargeHumanId` | 失敗那一期的交易 |
 | `subscriptionId`、`period` | 定期定額編號與期數 |
+
+## invoice_issued、invoice_voided（需開啟）
+
+API 交易的電子發票開立成功（`invoice_issued`）或作廢成功（`invoice_voided`）時送出。要請應援開啟才會送，見[電子發票號碼與狀態](../../developers/invoices.md)。
+
+| 欄位 | 型別 | 出現 | 說明 |
+| --- | --- | --- | --- |
+| `purpose` | `string` | 一定有 | `invoice_issued` 或 `invoice_voided` |
+| `id` | `string` | 一定有 | 這則通知的事件編號，格式是 `invoice#<發票 id>#issued` 或 `invoice#<發票 id>#voided`。同一張發票的同一種通知 `id` 固定，可以用來判斷重複 |
+| `transactionId` | `string` | 一定有 | 同 `id`。**不是交易編號**，交易請看 `chargeId` |
+| `merchantId` | `string` | 一定有 | 你的網域名稱 |
+| `chargeId` | `string` | 一定有 | 發票所屬交易的內部 id（27 字元），和 `charge` 通知的 `id` 相同。用它呼叫 `GET /transactions/{id}` 回查 |
+| `orderId` | `string` | 可能沒有 | 你的訂單編號 |
+| `invoiceNumber` | `string` | 一定有 | 發票號碼。`invoice_voided` 時是被作廢的那張 |
+| `invoiceStatus` | `string` | 一定有 | `invoice_issued` 固定是 `issued`，`invoice_voided` 固定是 `voided`。值和查詢 API 的 `invoice.invoiceStatus` 相同 |
+| `invoiceDate` | `string` | 一定有 | 發票開立時間（UTC，ISO 8601）。換算成台北時間就是發票日期 |
+| `randomNumber` | `string` | 一定有 | 4 碼隨機碼 |
+| `invoiceAmount` | `number \| null` | 一定有 | 發票金額（含稅），是發票品項的加總。品項資料不完整時是 `null` |
+| `createdAt` | `string` | 一定有 | **這則通知建立的時間**（和 `charge` 通知不同，不是交易建立時間） |
+| `message` | `string` | 可能沒有 | 固定是空字串 |
+
+### 範例
+
+```json
+{
+  "purpose": "invoice_issued",
+  "id": "invoice#2HhnqT4cWz0mR8bLxN3vYs6KdPa#issued",
+  "transactionId": "invoice#2HhnqT4cWz0mR8bLxN3vYs6KdPa#issued",
+  "merchantId": "ming",
+  "chargeId": "2HhndgEquCbDzC5OyVxWSGZmd2l",
+  "orderId": "A20260928001",
+  "invoiceNumber": "ZZ00001234",
+  "invoiceStatus": "issued",
+  "invoiceDate": "2026-09-28T02:41:30.000Z",
+  "randomNumber": "0000",
+  "invoiceAmount": 1200,
+  "createdAt": "2026-09-28T02:41:31.204Z",
+  "message": ""
+}
+```
+
+`invoice_voided` 的欄位相同，`purpose` 是 `invoice_voided`、`invoiceStatus` 是 `voided`，`id` 結尾是 `#voided`；`invoiceNumber`、`invoiceDate`、`randomNumber` 是被作廢的那張發票。什麼時候會送、什麼時候不會送，見[電子發票號碼與狀態](../../developers/invoices.md#%E7%99%BC%E7%A5%A8%E9%80%9A%E7%9F%A5)。

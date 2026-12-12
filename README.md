@@ -1,157 +1,93 @@
-```
-  ___               ____                                  _
- / _ \  ___ _ __   |  _ \ __ _ _   _ _ __ ___   ___ _ __ | |_
-| | | |/ _ \ '_ \  | |_) / _` | | | | '_ ` _ \ / _ \ '_ \| __|
-| |_| |  __/ | | | |  __/ (_| | |_| | | | | | |  __/ | | | |_
- \___/ \___|_| |_| |_|   \__,_|\__, |_| |_| |_|\___|_| |_|\__|
-                               |___/
- ____  _    _ _ _
-/ ___|| | _(_) | |
-\___ \| |/ / | | |
- ___) |   <| | | |
-|____/|_|\_\_|_|_|
-```
+# 應援金流 Skill 2.0
 
-# Oen Payment Skill — 應援金流 AI 技能
+讓 Claude Code、Codex 或 Cursor 在你的專案串接 [OEN Payment API](https://developer.oen.tw/api/)。可以先請 AI 檢查現有訂單流程，用模擬交易驗證「消費者付一次，訂單只出貨一次」，再接測試站。閱讀文件和執行離線檢查都不需要商家帳號或金鑰。
 
-這是一份給 AI 開發工具讀的技能檔（Skill），協助開發者串接[應援科技](https://oen.tw)的 Payment API（應援金流）。安裝後，你在 AI 工具裡提到應援金流、結帳、定期定額、退款、付款通知等需求時，AI 會自動載入串接規則與最新文件，幫你產生程式、解釋錯誤碼、檢查常見錯誤。
+## 安裝到本機
 
-- 內容依正式環境 v10.3.1.1 查核，文件取自[應援開發者文件站](https://developer.oen.tw)。
-- Skill 與文件站不同時，以文件站為準。
+選一個工具，把整個專案放到下表的 `oen-payment` 目錄。個人安裝可跨專案使用，專案安裝則從該專案根目錄操作。保留 `SKILL.md`、`references/` 和 `scripts/` 的相對位置，避免同時安裝多份同名技能。
 
-## 包含什麼
+| 工具與官方說明 | 個人目錄 | 專案目錄 | 在新對話中指定 |
+| --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/oen-payment` | `.claude/skills/oen-payment` | `/oen-payment` |
+| [Codex](https://developers.openai.com/codex/skills/) | `~/.agents/skills/oen-payment` | `.agents/skills/oen-payment` | `$oen-payment` |
+| [Cursor](https://cursor.com/docs/context/skills) | `~/.cursor/skills/oen-payment` | `.cursor/skills/oen-payment` | 在 Agent 中輸入 `/` 選擇 `oen-payment` |
 
-| 檔案 | 內容 |
-| --- | --- |
-| `SKILL.md` | AI 載入的主檔：什麼時候用、哪個任務讀哪一頁、AI 最常寫錯的規則（每條附出處）、安全提醒、不涵蓋的範圍 |
-| `references/docs/` | 從文件站原樣匯出的頁面：API 參考（`api/`）、串接指南（`developers/`）、入門與常見問題（`start/`）、需開通的產品（`products/`） |
-| `references/docs/manifest.json` | 匯出時間與文件站的 `sourceCommit`，用來確認內容是哪一版 |
-| `scripts/sync-docs.sh` | 用新匯出的文件更新 `references/docs/` |
-| `evals/` | 測試這個 Skill 的情境題與觸發題 |
-
-## 安裝
-
-### Claude Code
+例如在 macOS 或 Linux 安裝給 Codex。其他工具替換第一行的安裝目錄。離線腳本使用 Node.js 22.18.0 以上版本，建議 Node.js 24。
 
 ```bash
-# 所有專案都能用
-git clone https://github.com/OEN-Tech/oen-payment-skill.git ~/.claude/skills/oen-payment
-
-# 或只給目前的專案用
-git clone https://github.com/OEN-Tech/oen-payment-skill.git .claude/skills/oen-payment
+skill_dir="$HOME/.agents/skills/oen-payment"
+git clone https://github.com/OEN-Tech/oen-payment-skill.git "$skill_dir"
+cd "$skill_dir"
+cat VERSION
+node scripts/verify.mjs
 ```
 
-安裝後重新啟動 Claude Code。之後要更新，到安裝的目錄執行 `git pull`。
+回到商店專案開新對話，請 AI 讀取 `oen-payment` 的 `SKILL.md` 與 `references/docs/manifest.json`，回報安裝位置與文件來源版本。未自動載入時，可指定上表的技能或直接提供本機檔案路徑。
 
-### 其他支援 SKILL.md 的工具
+## 第一次串接
 
-把整個 repo 複製到該工具的技能目錄即可，例如 OpenClaw 是 `~/.openclaw/skills/oen-payment`。`SKILL.md` 會用相對路徑讀 `references/docs/`，請保留目錄結構。
+先用下列提示檢視專案。若只是要解釋錯誤碼或評估架構，說明不需要改檔即可。
 
-## 使用方式
+> 請用應援金流 Skill 讀這個專案的訂單、路由與測試，找出適合接付款的位置。先不要改檔，不要讀 .env 或呼叫外部 API。說明缺少的後端、狀態保存、通知與對帳機制。
 
-在對話中提到應援金流或 Payment API 的需求，Skill 就會載入。觸發詞包含：
-
-- `oen payment`、`應援金流`、`應援 API`、`payment-api.oen.tw`
-- 在應援的情境下提到結帳（checkout）、定期定額（subscription）、退款（refund）、付款通知（webhook）、存卡、token 扣款、對帳
-- 錯誤碼與導回參數，例如 `payment_error`、`C026`
-
-### 範例
-
-```
-> 幫我用 TypeScript 串接應援金流，建立單次付款的結帳頁
-
-> 寫一個 Express 的付款通知接收端，收到後回查交易再更新訂單
-
-> 幫我建立每月 299 元、共 12 期的定期定額，用 Python
-
-> 已繳費的超商代碼訂單要怎麼用 API 退款？
-
-> 用 token 扣款收到 409 C026，可以直接重試嗎？
-
-> 測試環境都正常，上正式環境就回 403，是哪裡設定錯了？
-```
-
-## 涵蓋範圍
-
-- Payment API 的 13 支公開端點：建立單次付款、定期定額、預約定期定額、綁卡頁、用 token 扣款與建立定期定額、查詢交易與定期定額、退款、取消定期定額。
-- 付款方式：信用卡、Apple Pay、超商代碼、ATM 虛擬帳號、LINE Pay（超商代碼、ATM、LINE Pay 要先請應援開通）。
-- 付款通知的接收與回查、漏掉通知時的補救、每日對帳。
-- 錯誤碼、哪些錯誤可以重試、付款結果不明時的處理。
-- 測試環境、正式環境的固定 IP 白名單、上線檢查清單。
-
-## 不涵蓋
-
-- **文件站沒有列出的端點或產品**：Skill 只涵蓋 `references/docs/api/` 列出的公開端點，其他需求請聯絡應援業務或客服。需要傳送完整卡號的 API 要符合 PCI DSS，不在文件站公開。
-- **Embed 嵌入式付款、Subscription API、WooCommerce 外掛**：要先請應援開通。Skill 只附上文件站的說明頁，預設以 Payment API 回答。
-- **Payment MCP**：目前是應援內部預覽版，尚未對外開放，見[文件站說明](https://developer.oen.tw/ai/mcp/)。
-- **測試卡號**：各網域的測試環境收單設定不同，請向應援的聯絡人索取。
-- **手續費與費率**：請到 CRM 查看，或詢問應援業務。
-
-## 環境
-
-| 環境 | API | 結帳頁 |
-| --- | --- | --- |
-| 測試 | `https://payment-api.testing.oen.tw` | `https://{網域名稱}.testing.oen.tw` |
-| 正式 | `https://payment-api.oen.tw` | `https://{網域名稱}.oen.tw` |
-
-- token 在各環境的 CRM 產生，兩個環境不能互用。
-- 正式環境只接受已綁定的固定 IP，沒綁定會回 HTTP 403；測試環境沒有這個限制。上線前請先申請，見 `references/docs/developers/ip-allowlist.md`。
-
-## 安全提醒
-
-- Skill 只提供知識，實際呼叫 API 仍需要 CRM 產生的 token。
-- token 只放在伺服器的環境變數（例如 `OEN_API_TOKEN`），不要貼進 AI 對話、前端程式或版本控制。已經外流時，請到 CRM 重新產生，舊的會立刻失效。
-
-## 更新 references
-
-`references/docs/` 是文件站匯出工具產生的內容，**請不要手動修改**。內容有誤時，請修正文件站，再重新匯出並同步：
+在商店專案根目錄也能直接執行下面的檢查。`skill_dir` 使用前一步的實際安裝位置。
 
 ```bash
-scripts/sync-docs.sh <bundle-dir>
+node "$skill_dir/scripts/doctor.mjs" .
 ```
 
-- `<bundle-dir>` 由應援的維護者用文件站的匯出工具產生；一般使用者只要在安裝目錄執行 `git pull` 就能取得更新，不需要自己執行這支腳本。
-- bundle 裡要有 `manifest.json`、`INDEX.md` 與各章節目錄。腳本會用 bundle 的 `api/`、`developers/`、`start/`、`products/`、`INDEX.md`、`manifest.json` 取代 `references/docs/`，並印出 `sourceCommit`、`generatedAt`。
-- 介紹 Skill 與 MCP 本身的 `ai/` 不複製；`INDEX.md` 會刪掉章節是 `ai` 的列，`manifest.json` 的 `pages` 只留下實際複製的頁面，其他內容原樣保留。
-- 腳本需要 `python3`。它會先確認自己位在這個 Skill 的目錄，換上新內容時先把舊目錄移開，成功後才刪除；最後檢查 `manifest.json` 與 `INDEX.md` 列出的檔案都存在、頁面之間的相對連結都指得到檔案，有問題只列出警告。
-- 同步後用 `git diff references/docs` 檢查變更，再一起提交。
+這個指令會讀取 `package.json` 判斷框架，檢查當前程序中是否有疑似把敏感資料公開到前端的變數名稱，不讀取 `.env` 或輸出金鑰值。它不會連線或修改專案，也無法證明後端、金鑰與收款功能已啟用。
 
-## 維護：文件站網址
+接著可以請 AI 實作，以下任選一個情境。
 
-文件站的網域是 `developer.oen.tw`。網域變更時，除了重新匯出 `references/docs/`，也要修改手寫檔案中的網址：`SKILL.md`（description 的觸發詞、〈不涵蓋〉的 Payment MCP 出處、〈文件站〉）、`README.md`（開頭說明、〈不涵蓋〉的 Payment MCP 連結、〈相關資源〉）、`evals/evals.json`（情境 9）、`evals/trigger_eval.json`（1 題觸發題）。
+> 用現有後端串接應援單次付款，只收超商。依訂單計算金額，簽章驗證並保存通知後才回覆。用合成交易測試取號、已付、重複通知、漏通知與重啟，檢查重新整理後的狀態和出貨次數。先不要連測試站。
 
-## 檔案結構
+> 用應援定期定額做每月 300 元、共 12 期的會員方案。測試扣款失敗、換卡和補扣。只有查到該期收款成功才能延長權益。
 
-```
-oen-payment-skill/
-├── SKILL.md                  # AI 載入的主檔
-├── references/
-│   └── docs/                 # 文件站匯出的頁面（自動產生，請勿手動修改）
-│       ├── INDEX.md          # 頁面索引與網址
-│       ├── manifest.json     # 匯出時間與 sourceCommit
-│       ├── api/              # API 參考、錯誤碼、物件欄位
-│       ├── developers/       # 串接指南
-│       ├── start/            # 產品選擇、常見問題、名詞對照
-│       └── products/         # Embed、Subscription API（需開通）
-├── scripts/
-│   └── sync-docs.sh          # 同步 references/docs/
-├── evals/
-│   ├── evals.json            # 情境題與評分標準
-│   └── trigger_eval.json     # 觸發與不觸發的提問
-├── README.md
-└── LICENSE
+> 檢查應援扣款收到 C026 和退款中斷時的重試邏輯。找出可能重扣或重退的位置，先寫離線回歸測試。
+
+### 執行 TypeScript 範例
+
+若安裝包內有 `examples/payment-starter/`，先看該目錄的 `README.md`。範例使用 Express 或 Next.js，預設 `OEN_MODE=mock`，可觀察建單、通知、回查與補查。安裝依賴需要套件來源，後續模擬測試不需要金流憑證。
+
+```bash
+cd "$skill_dir/examples/payment-starter"
+npm ci --ignore-scripts
+npm run typecheck
+npm test
+npm run demo
 ```
 
-## 相關資源
+需要檢查 Next.js 路由時再執行 `npm run test:next`。範例僅用於本機及測試站，正式系統仍需依自己的身分驗證、資料庫和履約方式整合。沒有範例目錄時，可直接依[快速開始](references/docs/developers/quickstart.md)和[付款通知](references/docs/developers/webhooks.md)在原專案建立測試。
 
-- [應援開發者文件站](https://developer.oen.tw)
-- [全站純文字版（給 AI 讀）](https://developer.oen.tw/llms-full.txt)
-- [應援科技官網](https://oen.tw)
+## 從離線測試到正式收款
 
-## 授權
+1. **先確認產品。** [選擇收款方式](references/docs/start/choose.md)說明結帳頁、定期定額及綁卡。Embed、Subscription API、WooCommerce 外掛需另行開通。請勿在自己的程式收集完整卡號或安全碼。[Payment MCP](https://developer.oen.tw/ai/mcp/) 僅供內部測試。
+2. **連接測試站。** 取得商家測試環境，分別設定伺服器 API token、通知密鑰與 HTTPS 接收網址。使用 `payment-api.testing.oen.tw` 和[官方測試卡](https://developer.oen.tw/developers/test-cards/)，不可輸入真卡。測試 CRM 可依權限模擬待付款 ATM 和超商交易。測試通知會真的送達已設定的網址，請隔離出貨、寄信和正式資料。
+3. **驗證結果。** 導回成功頁只顯示訂單查詢結果。核對通知驗簽、可靠保存、回查訂單與金額、重複或亂序投遞、付款結果未明及退款通路。每次獨立操作保存自己的 `Idempotency-Key`，不確定是否已扣退款時，先查原交易。
+4. **檢查上線條件。** 按[清單](references/docs/developers/go-live.md)逐項驗證。正式 `payment-api.oen.tw` 需核准[固定出口 IP](references/docs/developers/ip-allowlist.md)與實質交易網址。從實際出口用獲准的查詢確認，再驗證正式通知、補查與每日對帳。
+5. **記錄人工確認。** 依[維護說明](MAINTAINERS.md)核實商店專案的 `oen-launch.json`，只記錄檢查結果，不放憑證或交易明細。在商店根目錄跑 `node "$skill_dir/scripts/doctor.mjs" . --production --json` 可列出缺項。此選項只檢查本機紀錄，不會切換環境、發送交易或授權上線。
 
-MIT License，詳見 [LICENSE](./LICENSE)。
+**金鑰只放後端。** 不要把 API token、綁卡 token 或簽章密鑰貼進對話、前端、App、日誌或版本控制。Payment API token 重新產生後，舊值最多仍可用 7 天。若外洩請[立即輪替](references/docs/developers/authentication.md)、更新並確認所有服務、移除外洩來源及查核異常交易。需要立即停用時同步聯絡應援。付款通知密鑰輪替後的下一次投遞只用新值。
 
----
+## 更新與驗證
 
-Powered by the Oen Team
+已用 Git 安裝的使用者可在原目錄更新，包含從舊版升級。先看遠端、分支與本機修改，確認為官方來源且沒有要保留的改動才繼續。若無法快轉，保留原目錄，另行比對差異。
+
+```bash
+cd "$skill_dir"
+git remote get-url origin
+git status --short --branch
+git pull --ff-only
+git rev-parse --short HEAD
+cat VERSION
+node scripts/verify.mjs
+```
+
+使用發行壓縮檔時，從[版本頁面](https://github.com/OEN-Tech/oen-payment-skill/releases)選擇已發布的相同版本檔案與 `.sha256`。先用 `shasum -a 256 -c 檔名.sha256` 核對，再解到空目錄執行驗證，保留原本的專案修改。更新後重開對話並確認載入新版本。技能更新不會改寫已產生的付款程式，舊專案請重新審查驗簽、重試與退款邏輯。
+
+- [文件索引](references/docs/INDEX.md)與 [OpenAPI](references/payment-api.json)收錄 39 頁及 14 支公開操作。[來源版本](references/docs/manifest.json)與[快照](references/snapshot.json)供比對。
+- `node scripts/verify.mjs` 離線檢查文件、契約與題庫。`--live` 只連線比對[公開文件站](https://developer.oen.tw)的 OpenAPI 與兩份 AI 文字檔，不會測試商家金流。
+- [情境與評分條件](evals/evals.json)和[觸發題](evals/trigger_eval.json)供評審實際回答。格式檢查通過不代表模型評測通過。文件更新與發行流程見[維護說明](MAINTAINERS.md)。
+
+[MIT 授權](LICENSE)

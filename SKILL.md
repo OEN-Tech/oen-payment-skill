@@ -1,120 +1,111 @@
 ---
 name: oen-payment
-description: 應援科技 OEN Payment API（應援金流）串接助手：建立結帳頁、定期定額、綁卡與 token 扣款、退款、查詢交易、接收付款通知（webhook）、解讀錯誤碼。只要使用者提到 oen payment、oen 金流、應援金流、應援 API、應援結帳、payment-api.oen.tw、payment-api.testing.oen.tw、{網域}.oen.tw/checkout、developer.oen.tw，或在應援的情境下要做 checkout、subscription、定期定額、refund、退款、webhook、付款通知、存卡、token 扣款、對帳，就使用這個 skill；在呼叫 payment-api.oen.tw 或應援金流的程式裡出現 checkout-subscription、checkout-schedule、checkout-token、token/transactions、payment_error、C026 時也要使用；使用者詢問應援的 Payment MCP 是否開放時也適用。Use it for OEN Payment API work — checkout pages, recurring subscriptions, saved-card token charges, refunds, webhook handlers, reconciliation and error codes. 不適用其他金流（Stripe、綠界 ECPay、直接串接藍新金流、PayPal）。
+description: 協助串接、測試與排查應援金流（OEN Payment API）、選擇應援收款產品或確認 Payment MCP 開放範圍。適用於應援結帳頁、超商或 ATM、定期定額、換卡、綁卡扣款、退款、付款通知、發票、對帳與正式環境 403。Use for OEN checkout, subscriptions, saved cards, refunds, signed webhooks and reconciliation. Recognize payment-api.oen.tw, payment-api.testing.oen.tw, developer.oen.tw, OenPay-Signature, or OEN errors like C026 and I0003. 不套用於一般金流概念、其他支付商的直接串接或無關收款的 CRM 設定。
 ---
 
-# 應援 Payment API 串接助手
+# 應援金流串接與驗收
 
-協助開發者串接應援科技（OEN）的 Payment API：產生建立交易、接收付款通知、退款、查詢與對帳的程式，並解釋錯誤碼。
+先辨識商家要解決的問題、使用的產品、執行環境與授權範圍。解說或審查就回答問題並附相關文件。要改程式才檢查專案與實作。預設離線驗證，需連線時優先使用測試站。產生程式或執行檢查不代表獲准發送交易、退款、改 CRM、開啟對外連線或部署。
 
-`references/docs/` 是應援開發者文件站原樣匯出的頁面，依正式環境 v10.3.1.1 查核；匯出來源記在 `references/docs/manifest.json` 的 `sourceCommit`。回答欄位、限制與錯誤碼之前，先讀對應的頁面，不要憑記憶，因為舊版文件與網路上的範例有很多已經不對。下面每條規則都附上出處（路徑都在 `references/docs/` 底下）。本檔或 references 跟文件站不同時，以文件站為準。
+## 找到對應規格
 
-## 什麼時候用
+路徑相對於本檔。[文件索引](references/docs/INDEX.md)附原始網址，[API 共通規則](references/docs/api/index.md)列出 14 支公開端點。[OpenAPI](references/payment-api.json)供核對 method、路徑、參數與回應。下表的檔案都在 `references/docs/`。依任務讀指南與相應的端點欄位表，勿把範例當成所有回應的完整欄位。規格相互矛盾時指出差異，涉及金流的操作先向應援確認。
 
-- 寫或修改呼叫 `payment-api.oen.tw`、`payment-api.testing.oen.tw` 的程式。
-- 設計結帳、定期定額、存卡扣款、退款、付款通知接收端或對帳流程。
-- 解讀錯誤碼、`payment_error`、交易狀態，或追查「沒收到通知」「上線就 403」這類問題。
-- 使用者問的是別家金流，或只是一般的付款概念、跟應援無關時，不要套用這裡的規則。
-
-## 先讀哪一頁
-
-全部頁面與網址見 `INDEX.md`；端點一覽與共通規則（回應格式、ID、分頁、時間）見 `api/index.md`。
-
-| 任務 | 先讀 |
+| 任務 | 先看 |
 | --- | --- |
-| 第一次串接、單次付款 | `developers/quickstart.md`、`developers/one-time.md`、`api/checkout.md` |
-| 付款方式（超商代碼、ATM、LINE Pay、Apple Pay） | `developers/payment-methods.md` |
-| 接收付款通知（webhook） | `developers/webhooks.md`、`api/objects/webhook.md`、`api/get-transaction.md` |
-| 定期定額 | `developers/subscriptions.md`、`api/checkout-subscription.md`、`api/checkout-schedule.md`、`api/get-subscription.md`、`api/cancel-subscription.md` |
-| 綁卡、用 token 扣款 | `developers/saved-cards.md`、`api/checkout-token.md`、`api/token-transactions.md`、`api/token-subscriptions.md` |
-| 退款 | `developers/refunds.md`、`api/refund.md` |
-| 查詢、補救漏掉的通知、對帳 | `developers/querying.md`、`api/list-order-transactions.md`、`api/list-transactions.md` |
-| 交易與定期定額的欄位、狀態 | `api/objects/transaction.md`、`api/objects/subscription.md` |
-| 錯誤碼、能不能重試 | `developers/errors.md`、`api/error-codes.md` |
-| token、401 | `developers/authentication.md` |
-| 測試環境、正式環境 403、上線前檢查 | `developers/environments.md`、`developers/ip-allowlist.md`、`developers/go-live.md` |
-| 該用哪一種產品、Embed、Subscription API | `start/choose.md`、`products/embed.md`、`products/subscription-api.md` |
-| 名詞、常見問題 | `start/glossary.md`、`start/faq.md` |
+| 選產品、是否需開通 | `start/choose.md`、`products/embed.md`、`products/subscription-api.md` |
+| 環境、金鑰、上線 | `developers/environments.md`、`developers/authentication.md`、`developers/ip-allowlist.md`、`developers/go-live.md` |
+| 第一次結帳、測試、限定付款方式 | `developers/quickstart.md`、`developers/one-time.md`、`developers/test-cards.md`、`developers/payment-methods.md`、`api/checkout.md` |
+| 付款通知與回查 | `developers/webhooks.md`、`api/objects/webhook.md`、`api/get-transaction.md`、`api/objects/transaction.md` |
+| 定期扣款、取消、換卡 | `developers/subscriptions.md`、`api/checkout-subscription.md`、`api/checkout-schedule.md`、`api/get-subscription.md`、`api/cancel-subscription.md`、`api/change-card-checkout.md` |
+| 綁卡與扣款 | `developers/saved-cards.md`、`api/checkout-token.md`、`api/token-transactions.md`、`api/token-subscriptions.md` |
+| 退款、電子發票 | `developers/refunds.md`、`api/refund.md`、`developers/invoices.md` |
+| 錯誤、重送、補查、對帳 | `developers/errors.md`、`api/error-codes.md`、`developers/querying.md`、`api/list-order-transactions.md`、`api/list-transactions.md` |
 
-## 環境與驗證
+- 網站／App 轉到應援付款頁，選 Payment API。購物用單次結帳，固定月費用定期定額，按用量計費才考慮經同意綁卡後由商家扣款。不要自己收完整卡號或安全碼。處理完整卡號需符合 PCI DSS，公開端點不提供直接送卡號扣款。
+- 嵌在站內用 Embed，試用期或變更方案看 Subscription API，WordPress 可選 [WooCommerce 外掛](https://developer.oen.tw/merchant/woocommerce/)，三者需另行開通。Embed 用 `pk_`／`sk_` 與 `whsec_`，Subscription API 用 `sub_sk_` 與 `sub_whsec_`。兩者 webhook 簽章密鑰輪替有 24 小時雙簽，事件與退款各依產品頁處理。兩者退款都要求 `Idempotency-Key`，Embed 可多次部分退款，Subscription API 的 `SA028` 要沿用原 key。
+- [Payment MCP](https://developer.oen.tw/ai/mcp/) 僅供內部測試，不提供商家安裝或正式扣款步驟。未列出的端點、合作平台、撥款或費率請查商家合約、CRM 或洽應援，勿臆測。以下規則只適用 Payment API。
 
-| 環境 | API | 結帳頁 |
+## 在 Claude Code、Codex 或 Cursor 實作
+
+1. 先看專案說明、套件版本、路由、訂單與權限模型、背景工作、測試及範例設定的變數名稱。保留現有框架與未提交的修改。不要打開 `.env`、列印環境、貼出 token、銀行帳號或原始通知。沿用既有語言，空專案可用 TypeScript。
+2. 在 Skill 根目錄用 `node scripts/doctor.mjs /path/to/project` 做離線檢查。確認有後端、持久化儲存、補查排程與可接收原始 body 的端點。純前端網站需補後端。無法安裝依賴時照文件逐項檢查。
+3. 沿用商家的訂單與身分驗證。後端依登入者與購物車重算金額，保存訂單、付款嘗試、操作 key、交易編號及狀態，再開放查詢結果。建單、查款、退款與訂閱管理都檢查操作者對該資源的權限。不要讓前端決定商家、金額、API 主機或導回網址。
+4. 若安裝包有 `examples/payment-starter/README.md`，可參考 TypeScript 範例的 Express／Next.js 接收端、背景處理及補查。範例預設 `OEN_MODE=mock`，僅供離線與測試站。依賴安裝後在 Skill 根目錄執行 `npm --prefix examples/payment-starter test`。另在目標專案以合成資料測試實際改動。
+5. 驗收時比對訂單資料庫、重新整理後的畫面與履約次數。分別列出離線測試、測試站、正式環境的證據和缺口。測試未跑、服務未部署或未經實際收單驗證時如實註明。
+
+## 設定與外洩處理
+
+| 環境 | 後端 API | 結帳頁 |
 | --- | --- | --- |
 | 測試 | `https://payment-api.testing.oen.tw` | `https://{merchantId}.testing.oen.tw` |
 | 正式 | `https://payment-api.oen.tw` | `https://{merchantId}.oen.tw` |
 
-- 每個請求帶 `Authorization: Bearer <token>` 與 `Content-Type: application/json`。有 body 的請求要帶 `merchantId`，也就是網域名稱（`ming.oen.tw` 就是 `ming`），而且必須是 token 所屬的網域；GET 不用帶。（`api/index.md`、`developers/authentication.md`）
-- token 在 CRM「總設定」→「開發者」→「應援金流設定」產生。測試與正式各一把、不能互用；重新產生後舊的立刻失效。（`developers/authentication.md`）
-- 只能從伺服器呼叫，API 不接受瀏覽器跨網域請求。（`api/index.md`）
-- 開發與範例一律先打測試環境。測試環境不會真的扣款，但付款通知會真的送到測試環境 CRM 設定的網址。（`developers/environments.md`）
+- 確認商家已開通線上金流、API 串接及所需付款方式。在各環境 CRM「總設定 → 開發者 → 應援金流設定」分別產生存取 token、設定通知網址與簽章密鑰。API token（如 `OEN_API_TOKEN`）和簽章密鑰分開存在伺服器環境變數或密鑰管理服務，不進前端、App、日誌或版本控制。
+- 後端帶 `Authorization: Bearer <token>` 與 `Content-Type: application/json`。有 body 時帶 token 所屬網域的 `merchantId`，GET 不帶。先看 HTTP 狀態，再安全解析 `code`、`data`、`message`。HTTP 200 搭配 `S0000` 表示請求成功，仍須依交易狀態決定履約。404、405 可能是純文字。
+- 2026-10-15 起新發 API token 預設有效一年，舊版未設期限者另計。重新產生後新 token 生效，舊 token 最多仍可用 7 天，原到期日或撤銷可能縮短期間。外洩時立即輪替、移除外洩來源、更新全部服務，需立即停用時同步聯絡應援。確認執行中的服務已載入新版本並查詢成功，移除舊值，核對外洩期間的異常扣退款。
+- 401 `A0001` 查環境、Bearer 格式、商家權限與 token 是否有效。401 `A0002` 查到期日與輪替重疊期。正式站 403 `Forbidden` 無 `code` 時先查固定出口 IP，測試站不要求綁定。Payment API 的 webhook 密鑰輪替後下一次投遞只用新值，切換時補查漏接的交易。
 
-## AI 最常寫錯的規則
+## 結帳與導回
 
-### 建立交易
+在消費者按下付款時才建立。下表前三種結帳與兩支 token 扣款／訂閱都必填 `productDetails`，每列有 `productionCode`、`description`、`quantity`、`unit`、`unitPrice`。台幣整數，`currency` 預設 `TWD`。數量為正整數，含折扣運費後的 `Σ(quantity × unitPrice)` 必須等於 `amount`，否則回 400 `V0001`（`PRODUCT_AMOUNT_NOT_MATCH`）。有代開發票時依規格帶姓名、電子郵件與發票欄位。
 
-1. **`productDetails` 一律必填。** `/checkout`、`/checkout-subscription`、`/checkout-schedule`、`/token/transactions`、`/token/subscriptions` 都要帶，各品項 `quantity × unitPrice` 的合計必須等於 `amount`，金額都是新台幣整數。有折扣或運費時，調整品項讓合計等於實付金額。沒帶回 400 `V0001`，合計不符回 `PRODUCT_AMOUNT_NOT_MATCH`。（`developers/one-time.md`、`developers/errors.md`、`api/checkout.md`）
-2. **回應只有 `{ id, transactionHid }`，結帳頁網址要自己組**：`https://{merchantId}.oen.tw/checkout/{id}`，測試環境是 `{merchantId}.testing.oen.tw`。定期定額是 `/checkout/subscription/{id}`；預約定期定額是 `/checkout/schedule/{id}`，回應是 `{ id, subscriptionHid }`；綁卡頁是 `/checkout/subscription/create/{id}`。27 字元的 `id` 用來回查，`P` 開頭的 `transactionHid` 用來退款，兩個都要存進訂單。（`developers/environments.md`、`api/checkout.md`、`api/checkout-schedule.md`）
-3. **結帳頁從呼叫 API 起算 5 分鐘內有效，綁卡頁 10 分鐘。** 所以要在消費者按下付款時才建立，建立後立刻導過去，不要先產生連結再寄出。逾時會導回 `failureUrl?payment_error=V0002`，綁卡頁是 `Y003`。（`developers/environments.md`、`developers/one-time.md`、`developers/saved-cards.md`、`api/error-codes.md`）
-4. **`successUrl` 導回時不帶任何參數，也不代表付款成功。** 自己的訂單編號要放在網址裡，頁面再到後端查訂單狀態。`failureUrl` 會加上 `payment_error`，只用來顯示訊息；訂單編號用路徑帶，`failureUrl` 不要自帶 `?`。（`developers/one-time.md`、`api/error-codes.md`）
-5. **只收新台幣**，`currency` 可以不帶。`allowedPaymentMethods` 是「加開」：信用卡一定會出現，Apple Pay 條件符合時自動出現。只有 `/checkout` 能選付款方式，定期定額與存卡只收信用卡。（`developers/payment-methods.md`、`developers/one-time.md`）
-6. **規格外的欄位會被直接忽略、不報錯。** Payment API 沒有 `webhookUrl`、`cancelUrl` 這類欄位，付款通知網址只能在 CRM 設定。（`api/index.md`）
+| POST 路徑 | 保存回應 `data` 欄位 | 相對於結帳頁主機的路徑 | 從呼叫起算 |
+| --- | --- | --- | --- |
+| `/checkout` | `id`、`transactionHid` | `/checkout/{id}` | 5 分鐘 |
+| `/checkout-subscription` | `id`、首期 `transactionHid`、優惠時的 `firstPeriodAmount` | `/checkout/subscription/{id}` | 5 分鐘 |
+| `/checkout-schedule` | `id`、`subscriptionHid` | `/checkout/schedule/{id}` | 5 分鐘 |
+| `/checkout-token` | 綁卡請求 `id` | `/checkout/subscription/create/{id}` | 10 分鐘 |
 
-### 付款結果與付款通知
+- 只有 `/checkout` 可選付款方式。`allowedPaymentMethods` 預設為加開。只收超商用 `{"strictPaymentMethods":true,"allowedPaymentMethods":["cvs"]}`。核對非空清單（`V0004`）、開通及通路（`V0005`）、金額（`V0006`）與幣別（`V0007`）。Apple Pay 須有信用卡選項且裝置符合。
+- `successUrl` 不附加結果參數，`failureUrl` 可能帶 `payment_error`，用於顯示提示。以路徑帶商家訂單識別碼，失敗網址避免自帶 `?`。導回只顯示後端查到的狀態，禁止據此出貨。`webhookUrl`、`cancelUrl` 等規格外欄位可能被忽略。
 
-7. **付款成功是 `charged` 或 `claimed`**，LINE Pay、藍新等由收單機構直接撥款的付款方式，成功就是 `claimed`。`charging` 是處理中：超商代碼、ATM 已取號等待繳費，或 LINE Pay 等待確認，這時不出貨，也不判失敗。消費者沒付款就離開時不會有任何通知，交易停在 `initiated`。（`api/objects/transaction.md`、`developers/one-time.md`）
-8. **付款通知沒有簽章，任何人都能偽造。** 接收端先回 2xx，再用 body 的 `id`（27 字元）呼叫 `GET /transactions/{id}` 回查，比對 `orderId` 與 `amount`，依查到的 `status` 更新訂單。`charging` 的通知沒有 `success` 欄位，不能用 `!success` 判斷失敗。用 `purpose` 分辨通知種類（`charge`、`token`、`schedule_subscription`）。（`developers/webhooks.md`、`api/objects/webhook.md`）
-9. **通知最多送 3 次**：第一次之後約隔 2 秒、4 秒再送，每次只等 10 秒，回 3xx 也算失敗。3 次都失敗就不會再送，也沒有後台重送。通知沒有事件編號，可能重複或順序顛倒，所以「標記已付款」要能重複執行；另外要排定期工作，把建立超過 15 分鐘仍沒有結果的訂單用 `GET /order/{orderId}/transactions` 補查。（`developers/webhooks.md`）
+## 防止重複扣款或退款
 
-### 重試與錯誤
+以下 8 支支援選填 `Idempotency-Key`。上表四支 POST、`POST /token/transactions`、`POST /token/subscriptions`、`POST /refunds/{transactionHid}`、`PUT /subscriptions/{subscriptionHid}`。為每次獨立業務操作生成 1–255 個可見 ASCII 字元（不含空白），在送出前持久保存。相同商家、端點、method、路徑及 body 的同一次操作沿用原 key。不同操作不可共用固定值。`orderId` 本身不防重。沒帶 key 或超過 24 小時都不能依賴回放。
 
-10. **沒有 Idempotency-Key。** 同樣的請求送兩次就建立兩筆交易，用 token 扣款時就是扣兩次。逾時、504、連線中斷時，先用 `GET /order/{orderId}/transactions` 查；查不到，或查到的是 `failed`，才重送。（`api/index.md`、`developers/errors.md`）
-11. **409 `C026`（`PAYMENT_STATUS_UNKNOWN`，`retryable: false`）代表付款結果不明**，扣款可能已經發生。不要重送，也不要換一筆新訂單再扣；稍後查詢，一直是 `charging` 就帶交易編號聯絡應援。（`developers/errors.md`、`api/error-codes.md`）
-12. **正式環境有固定 IP 白名單。** `payment-api.oen.tw` 只接受已綁定的出口 IP，其他來源回 HTTP 403，body 是 `{"message":"Forbidden"}`，沒有 `code`；有 `code: "A0001"` 的 401 才是 token 的問題。測試環境沒有白名單，所以常見「測試都正常、上線就 403」。請商家向應援申請，每個出口 IP 都要綁。程式要先看 HTTP 狀態碼，再讀 `code`。（`developers/ip-allowlist.md`、`api/error-codes.md`）
+- 已保存的結果可回放（`Idempotency-Replayed: true`）。回放不延長原結帳頁效期，先核對原始時間與交易狀態，勿直接導轉。四支建頁 API 已建單但回應未保存時，5 分鐘後用同 key 重送可能再建一筆。先依訂單、交易或訂閱補查。綁卡無訂單查詢可用，聯絡應援確認。取消結果不明先查訂閱。
+- 422 `I0001` 核對請求差異。409 `I0002` 處理中，稍後以原 key、相同請求有限次重試，已有結果不明的扣退款先查證。兩支 token 和退款開始處理且逾 5 分鐘結果未明時可能回 409 `I0003`，用 `detail.resourceId`（P 或 S）或訂單編號查詢。
+- 409 `C026`（`PAYMENT_STATUS_UNKNOWN`、`retryable: false`）、連線中斷、逾時或 5xx 都可能已扣退款。停止自動重送，先查原交易、訂閱或訂單全部嘗試。查不到一筆不足以判定失敗。結果未明不可另換 key 或新建訂單重扣，持續不明時附交易編號與時間聯絡應援。只有確認未執行或明確失敗，才依錯誤類型及授權決定下一步。
 
-### 退款
+## 付款通知與履約
 
-13. **`POST /refunds/{transactionHid}` 的路徑用 `P` 開頭的交易編號**，不是 27 字元的 `id`。API 每筆交易只能成功退款一次，部分退款後剩下的金額不能再退；`amount` 不帶就是全額。（`developers/refunds.md`、`api/refund.md`）
-14. **不只信用卡能用 API 退。** 信用卡、Apple Pay、LINE Pay 即時退回；已繳費的超商代碼、ATM 要帶 `remitInfo`（消費者的銀行帳戶，6 個欄位都必填），狀態先變成 `refunding`；還沒繳費的超商代碼會直接取消代碼（`cancelled`）。原交易有開電子發票時要帶 `productDetails`，合計等於這次的退款金額。退款逾時或回 500 時，先查交易的 `status` 與 `refundAmount`，不要直接重送。（`developers/refunds.md`）
+1. CRM 的「交易資料回傳網址位置」要能由外部以 HTTPS 443 直達。測試站也會真的投遞。以伺服器端的商家設定決定驗簽模式。已啟用時在 JSON parser 之前取原始 body（Express 先用 `express.raw()`，Next.js App Router 先讀原始請求串流並限制大小），解析 `OenPay-Signature` 的 `t`（Unix 秒）與 `v1`，用完整 `pay_whsec_` 密鑰對 `{t}.{原始 body}` 計算 HMAC-SHA256，以固定時間比較十六進位簽章。缺簽、格式錯誤、時差超過 5 分鐘或驗簽不符回 4xx，不降級。伺服器應有密鑰卻未載入時停止處理、告警並回 5xx。商家明確未啟用時，優先開啟簽章，現有付款通知只觸發回查。
+2. 驗簽後核對商家，依 `"evt_" + sha256(JSON.stringify([purpose, merchantId, id, status, success])).slice(0, 32)` 重算事件 ID（雜湊取十六進位，缺值為 `null`，保留 `false`）。`OenPay-Event-Id` 和 `OenPay-Delivery-Attempt` 都未簽，前者與重算值不一致就拒收。不要只用交易 id 或投遞次數去重。
+3. 以商家、環境、重算的事件 ID 防重，先將待處理事件可靠寫入資料庫或持久佇列，再於 10 秒內回 2xx。確定已保存的重複事件可回 2xx，保存失敗回 5xx。最多投遞 3 次，3xx 也算失敗。未知 `purpose` 安全略過並回 2xx，不改訂單。
+4. 背景工作依下表分流。原子更新業務狀態與待履約紀錄。單次按訂單，月費按訂閱與期數建立唯一約束，讓出貨、寄信、重啟與補查可重跑。若外部作業無法防重且結果未明，先核對再重試。亂序不能讓終態倒退，退款另記。
 
-### 定期定額與存卡
+| `purpose`（9 種） | 處理 |
+| --- | --- |
+| `charge` | 以 body 的 27 字元 `id` 查 `GET /transactions/{id}`。比對本地交易、`orderId`、期數與該期應付金額，含首期優惠及補扣。只有回查 `charged` 或 `claimed` 且核對相符才履約。`initiated`、`charging` 留待補查，缺 `success` 不代表失敗。 |
+| `token` | 無 token 回查 API。核對簽章、原綁卡請求 `id`、`customId`、會員與成功狀態後才在後端安全保存綁卡 token。漏接且無法復原時重新綁卡。 |
+| `schedule_subscription`、`subscription_card_changed` | 分別核對排程與換卡，實際收款另看 `charge` 與查款結果。 |
+| `refund`、`invoice_issued`、`invoice_voided`（需開啟） | 用 `chargeId` 回查原交易。body 的 `id` 是事件識別碼。分別同步退款與發票狀態。 |
+| `subscription_cancelled`、`subscription_retry`（需開啟） | 依 `subscriptionId` 查訂閱，分清取消、已排重扣與重扣用盡。 |
 
-15. **扣款失敗預設不重扣。** 某一期失敗，定期定額就變成 `error`，之後所有期數都不會再扣。要重扣，請商家在 CRM「總設定」→「開發者」→「定期交易重試機制（Beta）」→「定期購買」開啟（最多重扣 2 次）。`numberOfPeriods` 最少 2，每期金額固定。（`developers/subscriptions.md`）
-16. **取消只接受 `S` 開頭的定期定額編號**：`PUT /subscriptions/{subscriptionHid}`，一定要送 body（至少 `merchantId`），取消後不能恢復。`GET /subscriptions`（不帶 id）列的是應援商店的「定期購」訂單，不是 Payment API 的定期定額。（`api/cancel-subscription.md`、`developers/subscriptions.md`、`api/list-subscriptions.md`）
-17. **綁卡的 token 只會經由 `purpose: token` 的付款通知送達**，沒有查詢 API，通知漏掉就只能請消費者重新綁卡。token 可以直接扣款，要當成密碼保存。用 token 扣款的結果以 API 回應為準，不會送付款通知。（`developers/saved-cards.md`）
+## 定期定額、換卡與存卡
 
-### 查詢
+- 信用卡月費依原價 `amount` 收款。若已開通且有傳 `firstPeriodDiscount`，保存回應的 `firstPeriodAmount` 與原價，第一期按實扣額核對，後續按原價。月費 299 元折抵 10% 時，首期 269 元、第二期起 299 元。有優惠但缺實扣額先查證，無優惠時各期按原價。`numberOfPeriods` 省略時不限期，有填至少 2 期。改金額需取消後重建。指定 `paymentInterval` 或首期日選預約定期定額。預設一期失敗後狀態為 `error` 並停止後續扣款，可於 CRM 開啟符合條件者最多重扣 2 次。
+- 以 S 開頭的編號呼叫 `GET /subscriptions/{subscriptionHid}` 查訂閱明細。`GET /subscriptions` 列出商店定期購。`PUT /subscriptions/{subscriptionHid}` 用 S 編號與含 `merchantId` 的 body 取消，限 `scheduled`、`ongoing`、`retryScheduled`，取消後不能恢復。
+- `POST /subscriptions/{subscriptionHid}/change-card-checkout` 限 CyberSource 收單，除上述三種狀態外也支援 `error`。另用 `requestId` 防重，安全保存首次 `checkoutUrl`（15 分鐘）。409 `C0010` 只回原 `checkoutSessionId`、`expiresAt`，連結遺失需等到期後再用新 `requestId` 建立。換卡不改一般綁卡 token。補扣成功須另查該期 `charge`（`isRetry: true`）再延長權益。
+- 綁卡 token 與 API token 分開。`/token/transactions` 及 `/token/subscriptions` 即時首扣看 API 回應，該次不另送付款通知。`T0011` 先核對商家續扣資格，可改單次結帳。`T0012` 是該 token 不適用此商家，請在該商家重綁或走付款頁，勿直接重扣。
 
-18. **`GET /transactions` 列的是整個網域的所有款項**：除了 API 交易，也有商店訂單、捐款等其他收款（`C` 開頭）與負數的調整款項。只要 API 交易時，篩選 `P` 開頭或比對 `orderId`。`start`、`end` 要一起帶，以台北日期計算；`page` 是 `null` 才是最後一頁。（`developers/querying.md`、`api/list-transactions.md`）
+## 退款與發票
 
-## 回答與寫程式的流程
+- `POST /refunds/{transactionHid}` 用 P 開頭的交易編號。先查原交易、通路、`status` 與 `refundAmount`。已付款且未退過才能退款，每筆僅能成功退款一次，部分退款後餘額不能再退，省略 `amount` 是全額。`refunding` 或 409 `M0003`（請款處理中）先等待並回查。
+- 信用卡、Apple Pay、LINE Pay 原路退，無需 `remitInfo`。未繳費超商代碼可取消。已付 ATM／超商不能只看 `atm`、`cvs` 就索取帳戶。先核對收款通路，未知請應援確認，勿送退款試探。
+- `R0002` 由商家至 PAYUNi 後台辦理。`R0003` 由商家至藍新後台或自行處理。僅確認由應援匯款時，透過安全表單收取 `remitInfo` 的 `bankCode`、`bankName`、`branchCode`、`branchName`、`account`、`accountName`，狀態先為 `refunding`。
+- 三支交易查詢的 `invoice` 為 `null` 可能是尚未開立或暫時讀取失敗。核對原單開票狀態，已開票時附合計等於退款金額的 `productDetails`。退款完成與折讓完成分別核對，依發票指南確認測試站能力。
 
-1. 判斷任務，依上面的表讀對應頁面；欄位以 `api/*.md` 的欄位表為準。
-2. 沿用使用者專案的語言與框架，沒有線索時用 TypeScript。可以參考 `developers/quickstart.md` 的建立結帳（第 2 節）與付款通知回查（第 4 節）範例。
-3. API 與結帳頁網址放設定檔，預設測試環境；token 從環境變數 `OEN_API_TOKEN` 讀取。
-4. 處理回應時先看 HTTP 狀態碼，再讀 body 的 `code`：403 沒有 `code`，404、405 的 body 是純文字。（`api/index.md`）
-5. 交付前對照 `developers/go-live.md` 逐項檢查，並提醒使用者正式環境要先申請 IP 白名單。
-6. 文件沒有寫的行為，直接說文件沒有寫，請使用者向應援確認，不要自行推測。
+## 測試、上線與對帳
 
-## 安全
+- 離線至少測金額不符、未簽或竄改、保存失敗、重複與亂序事件、工作重啟、漏接補查與同一筆僅履約一次。測試站使用獨立憑證與[官方測試卡](https://developer.oen.tw/developers/test-cards/)，禁止真卡。金額沒有通用成敗門檻。導回 `T0004` 指額度不足，先回查確認。3D 要看 `use3d`、網域與卡別。具交易退款權限者可在測試 CRM 對已取號且待付款的 ATM、超商交易模擬成功或失敗。
+- 上線前依[維護說明](MAINTAINERS.md)逐項核對證據，勿代填商家專案的 `oen-launch.json`。執行 `node scripts/doctor.mjs /path/to/project --production` 檢查缺項。這只驗證本機清單。正式 API 要固定出口，Serverless 可用自有 NAT。由商家在正式 CRM「應援金流設定 → 正式環境設定」提交實質交易 HTTPS 網址及最多 3 組單一公開 IP，更多或需網段洽業務。審核後從每個實際出口用獲准的查詢驗證，再切換。另確認通知網址、密鑰、付款方式、排程與告警。
+- 定期用 `GET /order/{orderId}/transactions` 補查超過 15 分鐘仍未結案的訂單。結果不保證順序或完整性。按訂閱與期數逐期核對首期實扣與後續原價，每期只履約一次。首期已付仍要查漏接的續期，缺期時另查訂閱和交易明細。每日 `GET /transactions` 以台北建立日成對帶 `start`、`end`，原樣沿用 `page` 到 `null`。400 `V0001`（`INVALID_PAGE_TOKEN`）檢查游標，避免漏頁。列表含非 API 收款及負數調整，核對 P 編號與商家訂單。交易明細的 `transactionId` 是內部 id，`id` 為交易編號。漏單、金額不符或同一應付項目有多筆成功要告警與人工核對，勿自動重退。
 
-- API token 可以建立交易與退款，只能放在伺服器的環境變數或密鑰管理服務，不要寫進前端、App 或版本控制。（`developers/authentication.md`）
-- 不要請使用者把 token 貼進對話。使用者已經貼出來時，提醒他到 CRM 重新產生，舊的會立刻失效。（`developers/authentication.md`）
-- 需要實際呼叫 API 時，先確認用的是測試環境與測試環境的 token；正式環境會真的扣款與退款。（`developers/environments.md`）
-- 測試卡號請使用者向應援的聯絡人索取。舊版文件列的固定測試卡號與金額規則都不是應援的規則，不要引用。（`developers/environments.md`）
-
-## 不涵蓋
-
-標「範圍規定」的是這個 skill 自己的規定，不是文件站的內容。
-
-- 只涵蓋 `references/docs/api/` 列出的公開端點（一覽見 `api/index.md`）。文件沒有列出的端點或產品，不要推測端點、欄位或行為，請使用者聯絡應援業務或客服。（範圍規定）
-- 需要傳送完整卡號的 API 要符合 PCI DSS，不在文件站公開。（`api/index.md`）
-- Embed 嵌入式付款、Subscription API、WooCommerce 外掛都要先請應援開通（`start/choose.md`、`products/embed.md`、`products/subscription-api.md`）。使用者沒有說已經開通時，先用 Payment API 回答。
-- Payment MCP 是應援的內部預覽版，尚未對外開放。（https://developer.oen.tw/ai/mcp/ ）
-- 手續費與費率不寫任何數字，請使用者到 CRM 查看或詢問應援業務。（範圍規定）
-- 開通付款方式、撥款、發票作業等商家後台操作，請商家看文件站的商家指南或聯絡應援客服。（`start/faq.md`）
-
-## 文件站
-
-- 開發者文件站：https://developer.oen.tw
-- 要一次把完整文件交給 AI，用文件站的 `/llms-full.txt`；OpenAPI 定義檔是 `/openapi/payment-api.json`。
-- 更新 `references/docs/`：用文件站匯出的 bundle 執行 `scripts/sync-docs.sh <bundle-dir>`，見 README。
+## 回答前最後核對
+只選本題相關的列，把條件、例外及下一步明寫在答案或程式旁。不要只指向連結。
+- 建單與重送要交代送出前保存 key、相同操作重用、未帶無保護、24 小時上限，並列出 I0002 與 I0003 的差異。涉及建頁逾時，點名上表四支路徑與未保存回應的例外。導回不附成功參數，可自行帶訂單編號。V0002、T0001 導回均先回查，排除仍可能收款再取得重新付款意願。
+- 通知接收端同時說明未啟用簽章只觸發回查、啟用後缺簽拒收。事件分流要列五種共用開關及未知事件。交付程式時附可重現的輸入與預期值，至少驗有效通知保存後 2xx、缺簽 4xx 不寫入、重送只有一筆工作、儲存失敗 5xx。
+- 401 診斷並列 A0001、A0002 及無 code 的 403。測試成敗要核對收單、國外卡設定和測試憑證，官方測試卡僅限測試站。結帳品項說明須含必填、合計與 400 V0001 的訊息判讀。
+- 月費說明預約起日與週期、預設失敗停止、CRM 重扣和換卡不改金額。退款即使逾時也須核對已開票品項合計等於退款金額。發票通知須開啟並核對測試站能力。選型先建議公開結帳頁。
