@@ -43,7 +43,8 @@ function record(db: DatabaseSync, t: Charge, deliver: boolean) {
     check(o.amount === t.amount && o.action === t.action && o.firstId);
     const primary = t.transactionId === o.firstId && t.id === o.firstHid;
     check(primary || (t.transactionId !== o.firstId && t.id !== o.firstHid));
-    check(refunded(t) ? t.refundAmount === t.amount : t.refundAmount === 0);
+    // 通知、補查和主動退款都只能依已核對的信用卡全額退款自動停權。
+    check(refunded(t) ? t.paymentMethod === "card" && t.refundAmount === t.amount : t.refundAmount === 0);
     const monthly = o.action === "subscription";
     if (primary && monthly && t.subscriptionId && !o.sub) {
       check(t.period === 1);
@@ -77,15 +78,22 @@ function record(db: DatabaseSync, t: Charge, deliver: boolean) {
     if (grant) check(grant.tid === t.transactionId);
     else {
       check(o.subStatus !== "cancelled");
+      // GET 可能晚於取消通知或 PUT。與新增權益同一交易內核對兩個入口。
+      if (monthly) {
+        check(o.sub);
+        check(!db.prepare("SELECT 1 FROM operations WHERE op=? AND state='pending'").get("cancel:" + o.sub));
+        check(!db.prepare("SELECT 1 FROM inbox WHERE purpose='subscription_cancelled' AND ref=? AND state='pending'").get(o.sub));
+      }
       db.prepare("INSERT INTO grants VALUES (?, ?, ?, 1)").run(o.orderId, period, t.transactionId);
     }
   });
 }
 
-async function apply(s: Store, t: Charge, deliver: boolean) {
+async function apply(s: Store, t: Charge, deliver: boolean, checkedSub?: string | null) {
   if (deliver && paid(t) && t.subscriptionId) {
+    // 已核對的扣款先留在帳上，取消或重複期數擋下交付時仍能依編號處理。
     record(s.db, t, false);
-    await subscription(s, t.subscriptionId);
+    if (checkedSub !== t.subscriptionId) await subscription(s, t.subscriptionId);
   }
   record(s.db, t, deliver);
 }
@@ -134,9 +142,12 @@ export async function reconcile(s: Store) {
         const matches = list.filter(t => t.customId === o.customId && (!t.period || t.period === 1));
         const t = matches[0];
         check(matches.length === 1 && t && t.amount === o.amount && t.action === o.action);
-        db.prepare("UPDATE orders SET firstId=?, firstHid=? WHERE orderId=? AND firstId IS NULL")
-          .run(t.transactionId, t.id, o.orderId);
-        db.prepare("UPDATE operations SET state='recovered' WHERE op=? AND state='pending'").run("create:" + o.orderId);
+        atomic(db, () => {
+          check(db.prepare("UPDATE orders SET firstId=?, firstHid=? WHERE orderId=? AND firstId IS NULL")
+            .run(t.transactionId, t.id, o.orderId).changes === 1);
+          check(db.prepare("UPDATE operations SET state='recovered' WHERE op=? AND state='pending'")
+            .run("create:" + o.orderId).changes === 1);
+        });
       }
       const first = lookup(db, o.orderId).firstId;
       check(list.some(t => t.transactionId === first));
@@ -147,8 +158,7 @@ export async function reconcile(s: Store) {
         try {
           const t = await query(s, item.transactionId);
           check(t.orderId === o.orderId && item.id === t.id);
-          if (sub) record(db, t, true);
-          else await apply(s, t, true);
+          await apply(s, t, true, sub);
         } catch { mismatch = true; }
       }
       check(!mismatch);

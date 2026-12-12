@@ -252,3 +252,107 @@ test("換卡回應無法確認時沿用原操作，絕不替換 requestId 重建
   assert.equal(posts, 1);
   assert.equal((await reconcile(s)).pending.length, 1);
 });
+
+for (const path of ["worker", "reconcile"]) {
+  test(path + " 僅已核對信用卡全額退款可停權，其他通路保留權益待查", async t => {
+    const { db, fake, s, post } = setup(t);
+    const cases = [
+      ["Apple", "applePay", "refunded"], ["Missing", undefined, "refundedPostPayout"],
+      ["Card", "card", "refundedPostPayout"],
+    ] as const;
+    for (const [orderId, paymentMethod] of cases) {
+      await checkout(s, orderId);
+      const id = lookup(db, orderId).firstId!;
+      fake.save(id, { ...fake.read(id), status: "charged", paymentMethod });
+    }
+    await reconcile(s);
+    assert.equal(report(db).grants.filter(row => row.active).length, 3);
+    for (const [id, , status] of cases) {
+      const ref = lookup(db, id).firstId!;
+      fake.save(ref, { ...fake.read(ref), status, refundAmount: 300 });
+      if (path === "worker") {
+        assert.equal((await post({ purpose: "refund", id: "refund#" + ref, chargeId: ref, status })).status, 204);
+      }
+    }
+    if (path === "worker") assert.deepEqual(await worker(s), { checked: 3, pending: 2 });
+    else assert.deepEqual((await reconcile(s)).review.sort(), ["Apple", "Missing"]);
+    assert.deepEqual(report(db).grants.filter(row => row.active).map(row => row.orderId).sort(), ["Apple", "Missing"]);
+    assert.deepEqual(report(db).charges.filter(row => row.refunded).map(row => row.orderId), ["Card"]);
+  });
+}
+
+for (const source of ["notification", "cancel"]) {
+  test(source + " 取消已抵達而查詢落後時，通知與補查都不得新增權益", async t => {
+    const { db, fake, s, post } = setup(t);
+    await checkout(s, "Monthly", true);
+    const ref = lookup(db, "Monthly").firstId!;
+    const first = { ...fake.read(ref), status: "claimed" };
+    fake.save(ref, first);
+    assert.deepEqual((await reconcile(s)).review, []);
+    const subscriptionId = lookup(db, "Monthly").sub!;
+    const latest = fake.read(subscriptionId);
+    assert.equal(latest.status, "ongoing");
+    if (source === "notification") {
+      assert.equal((await post({ purpose: "subscription_cancelled", id: "cancelled", subscriptionId })).status, 204);
+    } else {
+      // 取消已成功，GET 暫時仍回傳先前狀態。
+      s.api = async (...args) => {
+        const data = await fake.api(...args);
+        if (args[1] === "PUT") fake.save(subscriptionId, latest);
+        return data;
+      };
+      await assert.rejects(manage(s, "Monthly"));
+    }
+    const second = "q".repeat(27);
+    fake.save(second, { ...first, transactionId: second, id: "P" + "r".repeat(16), period: 2 });
+    await post({ purpose: "charge", id: second, status: "claimed", success: true });
+    for (const status of ["ongoing", "cancelled"]) {
+      fake.save(subscriptionId, { ...latest, status });
+      assert((await worker(s)).pending >= 1);
+      assert.deepEqual((await reconcile(s)).review, ["Monthly"]);
+      assert.deepEqual(report(db).grants.map(g => [g.period, g.active]), [[1, 1]]);
+    }
+  });
+}
+
+test("取消後才查到或同一期重複成功，仍保存可人工核對的交易編號", async t => {
+  const { s, db, fake } = setup(t);
+  await checkout(s, "Repeated", true);
+  const ref = lookup(db, "Repeated").firstId!;
+  const first = { ...fake.read(ref), status: "claimed" };
+  fake.save(ref, first);
+  await reconcile(s);
+  const duplicate = "P" + "b".repeat(16);
+  fake.save("b".repeat(27), { ...first, transactionId: "b".repeat(27), id: duplicate });
+  assert.deepEqual((await reconcile(s)).review, ["Repeated"]);
+  assert(report(db).charges.some(row => row.hid === duplicate));
+  await manage(s, "Repeated");
+  const late = "P" + "l".repeat(16);
+  fake.save("l".repeat(27), { ...first, transactionId: "l".repeat(27), id: late, period: 2 });
+  assert.deepEqual((await reconcile(s)).review, ["Repeated"]);
+  assert(report(db).charges.some(row => row.hid === late));
+  assert.deepEqual(report(db).grants.map(g => [g.period, g.active]), [[1, 1]]);
+  assert.deepEqual(await refund(s, "Repeated", late), { refunded: true });
+  assert.deepEqual(report(db).grants.map(g => [g.period, g.active]), [[1, 1]]);
+});
+
+test("補回建單識別碼與操作結果須同時寫入，寫入失敗後重啟仍能找回", async t => {
+  const { s, db, fake, c } = setup(t);
+  const lost: Api = async (...args) => {
+    await fake.api(...args);
+    throw new Error("timeout");
+  };
+  await assert.rejects(checkout({ ...s, api: lost }, "Recovery"));
+  db.exec(`CREATE TEMP TRIGGER fail_recover BEFORE UPDATE ON operations
+    WHEN NEW.state='recovered' BEGIN SELECT RAISE(ABORT, 'write failed'); END`);
+  assert.deepEqual((await reconcile(s)).review, ["Recovery"]);
+  assert.equal(lookup(db, "Recovery").firstId, null);
+  db.close();
+  const restarted = openStore(c);
+  t.after(() => restarted.close());
+  const recovered = { db: restarted, api: mock(restarted, c).api, c };
+  assert.deepEqual(await reconcile(recovered), { checked: 1, pending: [], review: [] });
+  assert(lookup(restarted, "Recovery").firstId);
+  assert.equal(report(restarted).operations[0]?.state, "recovered");
+  await assert.rejects(checkout(recovered, "Recovery"));
+});
