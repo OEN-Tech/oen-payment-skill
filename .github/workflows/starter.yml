@@ -1,0 +1,33 @@
+name: 金流範例
+on:
+  pull_request:
+    paths: ['examples/payment-starter/**', '.github/workflows/starter.yml']
+  push:
+    branches: [main]
+    paths: ['examples/payment-starter/**', '.github/workflows/starter.yml']
+permissions:
+  contents: read
+jobs:
+  starter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ['22.x','24.x']
+    defaults:
+      run:
+        working-directory: examples/payment-starter
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: examples/payment-starter/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run demo
+      - run: npm run test:next
