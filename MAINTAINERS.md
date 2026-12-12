@@ -6,27 +6,11 @@
 
 加上 `--production` 會再讀商家專案根目錄的 `oen-launch.json`。這是上線前的人工核對清單，與金流端點或環境切換無關。不要填入憑證、交易明細或內部網址。只在確認下列證據後由負責人逐一把對應值改成 true，AI 不得代填。
 
-```json
-{
-  "merchantApproved": false,
-  "fixedEgress": false,
-  "credentials": false,
-  "verifiedDelivery": false,
-  "durableInbox": false,
-  "reconciledOrders": false,
-  "safeRetries": false,
-  "refundPlan": false
-}
-```
+列出八項所需證據及待確認的 JSON 範本。只輸出到終端，不會改寫現有檔案。請核對每一項，清單名稱與程式共用同一份定義。
 
-- `merchantApproved` 應援已核准交易網站、商家、API 與要使用的付款方式。
-- `fixedEgress` 已從實際後端確認固定出口，CRM 顯示設定完成，唯讀查詢也成功。
-- `credentials` 正式與測試分離，伺服器載入的設定正確，有輪替及緊急停用紀錄。
-- `verifiedDelivery` HTTPS 可接收簽章通知，已驗證原始內容、時間戳和密鑰輪替。
-- `durableInbox` 寫入失敗不回成功，重啟可接續，重送與亂序仍只履約一次。
-- `reconciledOrders` 已核對訂單及金額，測過漏通知補查與對帳。
-- `safeRetries` 同一次操作沿用原 key，扣退款結果不明時會停止重送並查證。
-- `refundPlan` 已確認通路、退費、開票及退款異常的處置。
+```bash
+node scripts/doctor.mjs . --json
+```
 
 回傳碼 0 表示指定的本機檢查通過，1 表示偵測到可疑的公開變數名稱或正式清單未齊，2 表示參數或檔案不正確。即使 `ready=true` 也只代表人工確認欄位完整，上線、扣款與退款仍需另行授權。每次更換主機、憑證或修改收款流程後，重新核對受影響的項目。
 

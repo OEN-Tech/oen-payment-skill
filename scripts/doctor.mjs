@@ -47,7 +47,7 @@ try {
   const mode=values.production?'production-checklist':'offline'
   const ready=!!values.production && !issues.length && !missing.length
   const note='離線檢查只核對專案相依與人工確認項，未連線驗證金流或批准上線。'
-  if (json) console.log(JSON.stringify({mode,frameworks,issues,ready,missing,checks,note}))
+  if (json) console.log(JSON.stringify({mode,frameworks,issues,ready,missing,checks,template:Object.fromEntries(Object.keys(checks).map(k=>[k,false])),note}))
   else {
     console.log(frameworks.length?frameworks.join(' / '):'未辨識到已知框架，請依專案結構確認伺服器入口。')
     if (!values.production) console.log('先執行離線測試。Next.js 使用原始 Request，Express 使用 express.raw()。')
