@@ -46,10 +46,16 @@ npm run demo
 
 -   `productDetails` **必填**，各品項「數量 × 單價」的合計必須等於 `amount`。網域開通代開電子發票時也要帶 `userName` 與 `userEmail`。
 -   回應不會給結帳頁網址，要用 `data.id` 自己組：`https://{網域名稱}.testing.oen.tw/checkout/{id}`（正式環境沒有 `.testing`）。
--   結帳頁從建立起 **5 分鐘內**有效，請建立後立刻把消費者導過去。
+-   結帳頁從建立起 **5 分鐘內**有效。重播建單回應不會延長付款連結的效期。
 -   逾時先用[訂單編號查詢](../api/list-order-transactions.md)，不要直接重建。同一請求沿用原 key，若已建單但回應沒保存，5 分鐘後用同 key 重送仍可能多建一筆。
 
-以下是**單次請求片段**。cURL 要替換網域、訂單與導回網址，`OEN_IDEMPOTENCY_KEY` 只供這一次測試。其他語言請先實作訂單讀寫，從訂單取得本次操作保存的 key，成功保存兩個交易識別碼後再導轉。
+以下是**單次請求片段**。cURL 要替換網域、訂單與導回網址，`OEN_IDEMPOTENCY_KEY` 只供這一次測試。執行一次後，用 `--include` 顯示的回應標頭確認 `Idempotency-Replayed`。先保存 `data.id` 與 `data.transactionHid`。只有首次送出、標頭明確為 `false` 且距離送出未滿 5 分鐘，才導向結帳頁。標頭為 `true`、缺少、無法辨認或已逾時，都請先回查，勿直接導轉或再建一筆。
+
+其他語言請先實作以下訂單函式。回傳 `null` 或 `None` 時顯示訂單查證頁，不要自動重送。
+
+-   `claimCheckoutOnce` 用資料庫條件寫入，把訂單的這次操作標成已送出、待查證，只有首次取得執行權才回傳真值。連線失敗、識別碼缺漏或程序中斷時，保留待查證紀錄，交給定期工作補查。
+-   `saveOenTransaction` 保存兩個識別碼，若和舊紀錄衝突就停止並交由人工確認。
+-   `reconcileCheckout` 優先依已保存的 `id` [查交易](../api/get-transaction.md)，沒有識別碼時依[原訂單查所有交易](../api/list-order-transactions.md)。核對訂單、交易和金額，結果未明就安排補查，不直接重建。Python 範例採用對應的底線命名。
 
 終端機視窗
 
@@ -76,7 +82,13 @@ const CHECKOUT_HOST = `https://${process.env.OEN_MERCHANT_ID}.testing.oen.tw`;
 
 export async function createCheckout(order) {
   if (!order.checkoutKey) throw new Error("請先保存本次結帳的 key");
+  if (!await claimCheckoutOnce(order.id, order.checkoutKey)) {
+    await reconcileCheckout(order.id);
+    return null;
+  }
+  const started = performance.now();
   const res = await fetch(`${API}/checkout`, {
+    redirect: "error",
     method: "POST",
     headers: {
       Authorization: `Bearer ${process.env.OEN_API_TOKEN}`,
@@ -100,26 +112,43 @@ export async function createCheckout(order) {
   });
 
   const result = await res.json().catch(() => null);
-  if (!res.ok || result?.code !== "S0000") {
+  if (res.status !== 200 || result?.code !== "S0000") {
     throw new Error(`HTTP ${res.status} ${result?.code ?? ""}`);
   }
 
-  // 把 id 與 transactionHid 存進你的訂單，之後回查與退款會用到
-  await saveOenTransaction(order.id, result.data.id, result.data.transactionHid);
+  const { id, transactionHid } = result.data ?? {};
+  if (id && transactionHid) await saveOenTransaction(order.id, id, transactionHid);
+  if (!id || !transactionHid || res.headers.get("Idempotency-Replayed") !== "false" ||
+      performance.now() - started >= 300_000) {
+    await reconcileCheckout(order.id);
+    return null;
+  }
   return `${CHECKOUT_HOST}/checkout/${result.data.id}`;
 }
 ```
 
 ```php
 <?php
-function createCheckout(array $order): string
+function createCheckout(array $order): ?string
 {
     if (empty($order['checkoutKey'])) throw new RuntimeException('請先保存本次結帳的 key');
+    if (!claimCheckoutOnce($order['id'], $order['checkoutKey'])) {
+        reconcileCheckout($order['id']);
+        return null;
+    }
+    $started = hrtime(true);
+    $replayed = [];
     $merchantId = getenv('OEN_MERCHANT_ID');
     $ch = curl_init('https://payment-api.testing.oen.tw/checkout');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HEADERFUNCTION => static function ($ch, $line) use (&$replayed) {
+            if (stripos($line, 'Idempotency-Replayed:') === 0) {
+                $replayed[] = trim(explode(':', $line, 2)[1]);
+            }
+            return strlen($line);
+        },
         CURLOPT_HTTPHEADER => [
             'Authorization: Bearer ' . getenv('OEN_API_TOKEN'),
             'Content-Type: application/json',
@@ -149,24 +178,36 @@ function createCheckout(array $order): string
         throw new RuntimeException("HTTP $status " . ($result['code'] ?? ''));
     }
 
-    // 把 id 與 transactionHid 存進你的訂單
-    saveOenTransaction($order['id'], $result['data']['id'], $result['data']['transactionHid']);
+    $id = $result['data']['id'] ?? null;
+    $hid = $result['data']['transactionHid'] ?? null;
+    if ($id && $hid) saveOenTransaction($order['id'], $id, $hid);
+    if (!$id || !$hid || $replayed !== ['false'] || hrtime(true) - $started >= 300_000_000_000) {
+        reconcileCheckout($order['id']);
+        return null;
+    }
     return "https://{$merchantId}.testing.oen.tw/checkout/{$result['data']['id']}";
 }
 
-header('Location: ' . createCheckout($order));
+$url = createCheckout($order);
+if ($url !== null) header('Location: ' . $url);
 ```
 
 ```python
 import os
+import time
+from typing import Optional
 import requests
 
 API = "https://payment-api.testing.oen.tw"
 MERCHANT_ID = os.environ["OEN_MERCHANT_ID"]
 
-def create_checkout(order: dict) -> str:
+def create_checkout(order: dict) -> Optional[str]:
     if not order.get("checkoutKey"):
         raise ValueError("請先保存本次結帳的 key")
+    if not claim_checkout_once(order["id"], order["checkoutKey"]):
+        reconcile_checkout(order["id"])
+        return None
+    started = time.monotonic()
     res = requests.post(
         f"{API}/checkout",
         headers={
@@ -200,8 +241,14 @@ def create_checkout(order: dict) -> str:
     if res.status_code != 200 or result.get("code") != "S0000":
         raise RuntimeError(f"HTTP {res.status_code} {result.get('code', '')}")
 
-    # 把 id 與 transactionHid 存進你的訂單
-    save_oen_transaction(order["id"], result["data"]["id"], result["data"]["transactionHid"])
+    data = result.get("data") or {}
+    tid, hid = data.get("id"), data.get("transactionHid")
+    if tid and hid:
+        save_oen_transaction(order["id"], tid, hid)
+    if (not tid or not hid or res.headers.get("Idempotency-Replayed") != "false"
+            or time.monotonic() - started >= 300):
+        reconcile_checkout(order["id"])
+        return None
     return f"https://{MERCHANT_ID}.testing.oen.tw/checkout/{result['data']['id']}"
 ```
 
@@ -220,10 +267,10 @@ def create_checkout(order: dict) -> str:
 
 ## 3. 把消費者導到結帳頁
 
-把消費者導到 `https://ming.testing.oen.tw/checkout/2HhndgEquCbDzC5OyVxWSGZmd2l`。消費者付款後：
+確認是新建且仍有效的結帳頁後，才把消費者導到 `https://ming.testing.oen.tw/checkout/2HhndgEquCbDzC5OyVxWSGZmd2l`。消費者付款後：
 
 -   成功時回到 `successUrl`，**應援不會附加參數**，所以範例把訂單編號放在自己的網址裡。
--   一般失敗時回到 `failureUrl`，可能加上 `payment_error`，例如 `?payment_error=T0004`。
+-   一般失敗時回到 `failureUrl`，可能加上 `payment_error`，例如 `?payment_error=T0004`。`T0001`、`V0002` 也可能表示交易已處理或處理中，先查原訂單，確認不會再收款且消費者確實要重付，才建立新交易。
 
 > 不要只靠導回來判斷付款成功
 >

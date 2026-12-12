@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-12T10:01:06.258Z",
+  "generatedAt": "2026-12-12T10:39:35.435Z",
   "siteUrl": "https://developer.oen.tw",
-  "sourceCommit": "dcd9db9fe1b0ab98d6fc616598737893899acf93",
+  "sourceCommit": "4e1a6860355c795204bf650e27da7c82ce1d9ba8",
   "linksRewritten": true,
   "pages": [
     {
@@ -176,7 +176,7 @@
       "path": "developers/quickstart.md",
       "title": "快速開始",
       "url": "https://developer.oen.tw/developers/quickstart/",
-      "bytes": 13678
+      "bytes": 16327
     },
     {
       "path": "developers/refunds.md",
@@ -206,19 +206,19 @@
       "path": "developers/webhooks.md",
       "title": "付款通知（webhook）",
       "url": "https://developer.oen.tw/developers/webhooks/",
-      "bytes": 19723
+      "bytes": 19876
     },
     {
       "path": "products/embed.md",
       "title": "Embed 嵌入式付款",
       "url": "https://developer.oen.tw/products/embed/",
-      "bytes": 27881
+      "bytes": 27999
     },
     {
       "path": "products/subscription-api.md",
       "title": "Subscription API",
       "url": "https://developer.oen.tw/products/subscription-api/",
-      "bytes": 19338
+      "bytes": 19456
     },
     {
       "path": "start/choose.md",

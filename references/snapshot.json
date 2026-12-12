@@ -1,9 +1,9 @@
 {
-  "sourceCommit": "dcd9db9fe1b0ab98d6fc616598737893899acf93",
+  "sourceCommit": "4e1a6860355c795204bf650e27da7c82ce1d9ba8",
   "apiVersion": "10.3.16.4",
   "publicFiles": {
     "llms.txt": "889720658e45f08f8e140af91e9c1c89fd5675e3d1755e7eb4d8a1ce9cc07a79",
-    "llms-full.txt": "74656e3da6c44d3b225b0edf6cff882ada9b77887ae559e8100d86a1b217a884",
+    "llms-full.txt": "0ef27090fdd1a43cdca17e3c2f2d88a726a911c8f1e9bca028895e2601d26071",
     "openapi/payment-api.json": "e3fa1f45f2c152f23fc6083b111a5ca03458d71a2b35daba41b853754d4b1a80"
   },
   "pages": {
@@ -35,14 +35,14 @@
     "developers/one-time.md": "607b93a24371e85f41f49d5b9fb01e1402885d8242661ff52d4015ebb0b257df",
     "developers/payment-methods.md": "8beb2080469867cdffc7013dd826c1dbbaaf975026a01cc3db5c1868da8b11b4",
     "developers/querying.md": "60b31873511e79e1deb8728a99de774bdd7a3a6c4a2f59ac66806a882297fab0",
-    "developers/quickstart.md": "fdb300a28850e9a4d1d1d59cfc29c47eb684558906b03ce98fc2c568ec0f4814",
+    "developers/quickstart.md": "0c90d6ec5cb084b4dc288c0946fe6ebbd507a2345b2b8cd91a7b0b5555170858",
     "developers/refunds.md": "9ff7f12817c03f6697bf0b6fba7223994e7830cce1bcb7590be9cf2f44a9a344",
     "developers/saved-cards.md": "be35c74e9cbfb317308b2faae6c22699d39eff3f1da6ec65f4f51a7cca5cf743",
     "developers/subscriptions.md": "7d963ca32cb294ce1a348ee2ecd6ee284019bf1db4b95786d15c4d9fd7c9bfb8",
     "developers/test-cards.md": "c93d510f7b88266239fa79c06272b023e2af5c208932fffb5ebdcfce539571ca",
-    "developers/webhooks.md": "70705ea910d281244467b9dd4a34abeb57fa0bc15c1258a19c0b10f8f7bcbf0a",
-    "products/embed.md": "3fc86733a8c658e9dc6d701d435f82f6867e51b3acfe14b857c430c8eb5c256e",
-    "products/subscription-api.md": "3e4f5586d349ca4dd9b8eee13bbdd01c516c61767f5752379c6940fb6c63fe3f",
+    "developers/webhooks.md": "f7f071b7f7a64407841cf702eb39425c3d242dc6e544c34b3518827da9709d01",
+    "products/embed.md": "f97b18d25fbae1aefe25499df19e56bd5509aad22d6445351154f3c27b167e4b",
+    "products/subscription-api.md": "73b787950268f35e08646a9806c26f024a58162c205b86d4874dbbd3e1a2ec7c",
     "start/choose.md": "bb2d773fce9764707ab02374c923dfe92b0e4294339b960b3a9acde5f0c6e367",
     "start/faq.md": "03b7551a96b60e2c1742b9ff303d3df286ccce26438c750b2cf92d945d38c782",
     "start/glossary.md": "751d018454a7ed275bdc8ec67ecc4abb1332432dbe9b8feee8e31b152d0f9f42"

@@ -284,6 +284,7 @@ http_response_code(200);
 import hashlib
 import hmac
 import os
+import re
 import time
 
 from flask import Flask, abort, request
@@ -299,7 +300,9 @@ def verify_signature(payload: bytes, header: str, secret: str) -> bool:
     parts = [p.strip() for p in header.split(",")]
     t = next((p[2:] for p in parts if p.startswith("t=")), "")
     sigs = [p[3:] for p in parts if p.startswith("v1=")]
-    if not t.isdigit() or not sigs:
+    if not re.fullmatch(r"[0-9]{1,12}", t) or not sigs:
+        return False
+    if not all(re.fullmatch(r"[0-9a-fA-F]{64}", s) for s in sigs):
         return False
     if abs(time.time() - int(t)) > 300:
         return False

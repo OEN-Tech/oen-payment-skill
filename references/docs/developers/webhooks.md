@@ -245,6 +245,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 
 from flask import Flask, abort, request
@@ -260,7 +261,9 @@ def verify_signature(payload: bytes, header: str, secret: str) -> bool:
     parts = [p.strip() for p in header.split(",")]
     t = next((p[2:] for p in parts if p.startswith("t=")), "")
     sigs = [p[3:] for p in parts if p.startswith("v1=")]
-    if not t.isdigit() or not sigs:
+    if not re.fullmatch(r"[0-9]{1,12}", t) or not sigs:
+        return False
+    if not all(re.fullmatch(r"[0-9a-fA-F]{64}", s) for s in sigs):
         return False
     if abs(time.time() - int(t)) > 300:
         return False
@@ -291,7 +294,7 @@ def oen_webhook():
     event_id = event_id_from_body(event)
     # header 的 OenPay-Event-Id 不在簽章範圍內：和重算的值不同就拒收
     header_event_id = request.headers.get("OenPay-Event-Id", "")
-    if header_event_id and not hmac.compare_digest(event_id, header_event_id):
+    if header_event_id and (not header_event_id.isascii() or not hmac.compare_digest(event_id, header_event_id)):
         abort(400)
     try:
         save_event_once(event_id, event)  # 存好才回 200
