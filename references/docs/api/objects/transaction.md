@@ -7,7 +7,7 @@ url: "https://developer.oen.tw/api/objects/transaction/"
 
 # Transaction 物件
 
-查詢交易、交易列表、用訂單編號查詢與退款的回應都用這個物件。沒有值的欄位不會出現。
+查詢交易、交易列表、用訂單編號查詢與退款的回應都用這個物件。沒有值的欄位可能省略。三支查詢一定會帶 `invoice`，值可能是 `null`。
 
 | 欄位 | 型別 | 出現 | 說明 |
 | --- | --- | --- | --- |
@@ -18,12 +18,29 @@ url: "https://developer.oen.tw/api/objects/transaction/"
 | `fee` | `number` | 可能沒有 | 手續費 |
 | `platformFee` | `number` | 可能沒有 | 平台費 |
 | `paymentMethod` | `string` | 可能沒有 | `card`、`applePay`、`linePay`、`cvs`、`atm` |
-| `paymentInfo` | `object` | 可能沒有 | 付款方式的細節，依付款方式不同，見下方說明 |
+| `paymentInfo` | `object` | 可能沒有 | 付款方式的細節。部分交易可能只回傳空物件，或沒有超商取號資訊。請以交易狀態判斷付款結果。 |
+| `paymentInfo.method` | `string` | 可能沒有 | 付款方式 |
+| `paymentInfo.cardNum` | `string` | 可能沒有 | 遮罩卡號 |
+| `paymentInfo.cardName` | `string` | 可能沒有 | 持卡人姓名 |
+| `paymentInfo.cardType` | `string` | 可能沒有 | 卡別 |
+| `paymentInfo.cardIssuerCountry` | `string` | 可能沒有 | 發卡國家 |
+| `paymentInfo.cvsCode` | `string` | 可能沒有 | 超商繳費代碼 |
+| `paymentInfo.cvsName` | `string` | 可能沒有 | 超商名稱 |
+| `paymentInfo.totalAmount` | `number` | 可能沒有 | 繳費金額 |
+| `paymentInfo.bankName` | `string` | 可能沒有 | 銀行名稱 |
+| `paymentInfo.bankCode` | `string` | 可能沒有 | 銀行代碼 |
+| `paymentInfo.account` | `string` | 可能沒有 | ATM 虛擬帳號 |
+| `paymentInfo.expiredAt` | `string` | 可能沒有 | 繳費期限 |
+| `paymentInfo.transactionId` | `string` | 可能沒有 | LINE Pay 交易編號 |
+| `paymentInfo.credentials` | `object` | 可能沒有 | 超商繳費資訊 |
+| `paymentInfo.credentials.cvsName` | `string` | 可能沒有 | 超商名稱 |
+| `paymentInfo.credentials.code` | `string` | 可能沒有 | 繳費代碼 |
+| `paymentInfo.credentials.expiredAt` | `string` | 可能沒有 | 繳費期限 |
 | `status` | `string` | 一定有 | 交易狀態，見下方狀態表 |
 | `orderId` | `string` | 可能沒有 | 你的訂單編號 |
 | `userId` | `string` | 可能沒有 | 你帶入的會員編號 |
 | `userName` | `string` | 可能沒有 | 消費者姓名 |
-| `userEmail` | `string` | 可能沒有 | 消費者 Email |
+| `userEmail` | `string \| null` | 可能沒有 | 消費者 Email |
 | `customId` | `string` | 可能沒有 | 你帶入的自訂資料 |
 | `note` | `string` | 可能沒有 | 備註 |
 | `reason` | `string` | 可能沒有 | 付款失敗的原因（收單機構回傳的原始訊息） |
@@ -40,6 +57,11 @@ url: "https://developer.oen.tw/api/objects/transaction/"
 | `productDetails` | `array` | 可能沒有 | 商品明細。只在[查詢交易明細](../get-transaction.md)並以內部 id 查詢時出現 |
 | `numberOfPeriods` | `integer` | 可能沒有 | 定期定額總期數（0 為不限期）。出現條件同 `productDetails` |
 | `success` | `boolean` | 可能沒有 | 只在退款回應中出現 |
+| `invoice` | `object \| null` | 可能沒有 | 電子發票摘要。只在[查詢交易明細](../get-transaction.md)、[查詢交易列表](../list-transactions.md)、[用訂單編號查詢](../list-order-transactions.md)的回應出現，退款回應沒有。網域沒開通電子發票、還沒付款，或發票暫時讀不到時，查詢會回 `null`。請勿據此斷定沒有開過發票。不含任何買受人資料。用法見[電子發票號碼與狀態](../../developers/invoices.md) |
+| `invoice.invoiceNumber` | `string \| null` | 一定有 | 發票號碼。只在 `issued`、`voided` 時有值 |
+| `invoice.invoiceStatus` | `string` | 一定有 | `issuing` 開立中；`issued` 已開立；`failed` 開立失敗；`voided` 已作廢（`invoiceNumber` 是 `null` 時，代表發票還沒開出就隨全額退款取消）；`unknown` 其他狀態。作廢處理中、作廢失敗的發票仍然有效，顯示為 `issued` 可用值：`issuing`、`issued`、`failed`、`voided`、`unknown` |
+| `invoice.invoiceDate` | `string \| null` | 一定有 | 開立時間（UTC，ISO 8601）。換算成台北時間就是發票日期。只在 `issued`、`voided` 時有值 |
+| `invoice.randomNumber` | `string \| null` | 一定有 | 4 碼隨機碼。只在 `issued`、`voided` 時有值 |
 
 ### 範例
 
@@ -64,7 +86,13 @@ url: "https://developer.oen.tw/api/objects/transaction/"
   "createdAt": "2026-09-28T02:40:25.502Z",
   "paidAt": "2026-09-28T02:41:03.118Z",
   "refundAmount": 0,
-  "authCode": "831000"
+  "authCode": "831000",
+  "invoice": {
+    "invoiceNumber": "ZZ00001234",
+    "invoiceStatus": "issued",
+    "invoiceDate": "2026-09-28T02:41:30.000Z",
+    "randomNumber": "0000"
+  }
 }
 ```
 

@@ -27,14 +27,14 @@ url: "https://developer.oen.tw/start/choose/"
 
 |  | Payment API | WooCommerce 外掛 | Embed 嵌入式付款 | Subscription API |
 | --- | --- | --- | --- | --- |
-| 狀態 | 可直接使用 | 需開通 | 需開通 | 需開通 |
+| 狀態 | 須開通線上金流與 API 串接 | 需開通 | 需開通 | 需開通 |
 | 適合 | 自己的網站或 App | WordPress 商家 | 付款欄位嵌在自己頁面 | 需要試用期、方案變更等訂閱管理 |
 | 要寫程式嗎 | 要 | 不用 | 要（前端與後端） | 要 |
 | 付款畫面 | 應援結帳頁 | 應援結帳頁 | 你的頁面 | 見產品頁 |
 | 驗證 | CRM 產生的 token | 外掛設定頁填入金鑰 | `pk_` 與 `sk_` 金鑰 | `sub_sk_` 金鑰 |
-| 付款通知 | 沒有簽章，收到後回查 | 外掛自動處理 | 有簽章 | 有簽章 |
+| 付款通知 | CRM 啟用簽章，驗證並保存後依事件類型查證 | 外掛自動處理 | 有簽章 | 有簽章 |
 | 說明 | [快速開始](../developers/quickstart.md) | [安裝與設定](https://developer.oen.tw/merchant/woocommerce/) | [Embed](../products/embed.md) | [Subscription API](../products/subscription-api.md) |
 
 ## 已經在用 Payment API？
 
-Payment API 是應援主要支援的串接方式，會持續維護並加入新功能。這一版文件依正式環境 v10.3.1.1 更新，差異見[更新紀錄](https://developer.oen.tw/changelog/)。
+Payment API 是應援主要支援的串接方式，會持續維護並加入新功能。差異見[更新紀錄](https://developer.oen.tw/changelog/)。

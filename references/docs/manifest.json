@@ -1,80 +1,86 @@
 {
-  "generatedAt": "2026-09-29T21:42:15.966Z",
+  "generatedAt": "2026-12-12T10:01:06.258Z",
   "siteUrl": "https://developer.oen.tw",
-  "sourceCommit": "7d2b24f",
+  "sourceCommit": "dcd9db9fe1b0ab98d6fc616598737893899acf93",
   "linksRewritten": true,
   "pages": [
     {
       "path": "api/cancel-subscription.md",
       "title": "取消定期定額",
       "url": "https://developer.oen.tw/api/cancel-subscription/",
-      "bytes": 4298
+      "bytes": 7063
+    },
+    {
+      "path": "api/change-card-checkout.md",
+      "title": "建立換卡頁",
+      "url": "https://developer.oen.tw/api/change-card-checkout/",
+      "bytes": 8593
     },
     {
       "path": "api/checkout-schedule.md",
       "title": "建立預約定期定額",
       "url": "https://developer.oen.tw/api/checkout-schedule/",
-      "bytes": 10258
+      "bytes": 13361
     },
     {
       "path": "api/checkout-subscription.md",
       "title": "建立定期定額",
       "url": "https://developer.oen.tw/api/checkout-subscription/",
-      "bytes": 9591
+      "bytes": 13932
     },
     {
       "path": "api/checkout-token.md",
       "title": "建立綁卡頁",
       "url": "https://developer.oen.tw/api/checkout-token/",
-      "bytes": 5121
+      "bytes": 8139
     },
     {
       "path": "api/checkout.md",
       "title": "建立單次付款",
       "url": "https://developer.oen.tw/api/checkout/",
-      "bytes": 10944
+      "bytes": 14922
     },
     {
       "path": "api/error-codes.md",
       "title": "錯誤碼一覽",
       "url": "https://developer.oen.tw/api/error-codes/",
-      "bytes": 4071
+      "bytes": 8114
     },
     {
       "path": "api/get-subscription.md",
       "title": "查詢定期定額明細",
       "url": "https://developer.oen.tw/api/get-subscription/",
-      "bytes": 3199
+      "bytes": 4165
     },
     {
       "path": "api/get-transaction.md",
       "title": "查詢交易明細",
       "url": "https://developer.oen.tw/api/get-transaction/",
-      "bytes": 3997
+      "bytes": 5083
     },
     {
       "path": "api/index.md",
       "title": "API 參考",
       "url": "https://developer.oen.tw/api/",
-      "bytes": 5328
+      "bytes": 8711
     },
     {
       "path": "api/list-order-transactions.md",
       "title": "用訂單編號查詢交易",
       "url": "https://developer.oen.tw/api/list-order-transactions/",
-      "bytes": 3557
+      "bytes": 4667
     },
     {
       "path": "api/list-subscriptions.md",
       "title": "查詢商店定期購訂單列表",
       "url": "https://developer.oen.tw/api/list-subscriptions/",
-      "bytes": 4383
+      "bytes": 5808
     },
     {
       "path": "api/list-transactions.md",
       "title": "查詢交易列表",
       "url": "https://developer.oen.tw/api/list-transactions/",
-      "bytes": 4230
+      "bytes": 5388
     },
     {
       "path": "api/objects/subscription.md",
@@ -86,139 +92,151 @@
       "path": "api/objects/transaction.md",
       "title": "Transaction 物件",
       "url": "https://developer.oen.tw/api/objects/transaction/",
-      "bytes": 5359
+      "bytes": 8172
     },
     {
       "path": "api/objects/webhook.md",
       "title": "付款通知內容",
       "url": "https://developer.oen.tw/api/objects/webhook/",
-      "bytes": 10421
+      "bytes": 15586
     },
     {
       "path": "api/refund.md",
       "title": "退款",
       "url": "https://developer.oen.tw/api/refund/",
-      "bytes": 6985
+      "bytes": 10844
     },
     {
       "path": "api/token-subscriptions.md",
       "title": "用 token 建立定期定額",
       "url": "https://developer.oen.tw/api/token-subscriptions/",
-      "bytes": 9104
+      "bytes": 12746
     },
     {
       "path": "api/token-transactions.md",
       "title": "用 token 扣款",
       "url": "https://developer.oen.tw/api/token-transactions/",
-      "bytes": 8718
+      "bytes": 12173
     },
     {
       "path": "developers/authentication.md",
       "title": "驗證與 token",
       "url": "https://developer.oen.tw/developers/authentication/",
-      "bytes": 2694
+      "bytes": 4180
     },
     {
       "path": "developers/environments.md",
       "title": "環境與測試",
       "url": "https://developer.oen.tw/developers/environments/",
-      "bytes": 3219
+      "bytes": 4184
     },
     {
       "path": "developers/errors.md",
       "title": "錯誤處理",
       "url": "https://developer.oen.tw/developers/errors/",
-      "bytes": 4270
+      "bytes": 6107
     },
     {
       "path": "developers/go-live.md",
       "title": "上線檢查清單",
       "url": "https://developer.oen.tw/developers/go-live/",
-      "bytes": 3179
+      "bytes": 3885
+    },
+    {
+      "path": "developers/invoices.md",
+      "title": "電子發票號碼與狀態",
+      "url": "https://developer.oen.tw/developers/invoices/",
+      "bytes": 8172
     },
     {
       "path": "developers/ip-allowlist.md",
       "title": "固定 IP 白名單",
       "url": "https://developer.oen.tw/developers/ip-allowlist/",
-      "bytes": 2275
+      "bytes": 3050
     },
     {
       "path": "developers/one-time.md",
       "title": "單次付款",
       "url": "https://developer.oen.tw/developers/one-time/",
-      "bytes": 6305
+      "bytes": 7419
     },
     {
       "path": "developers/payment-methods.md",
       "title": "付款方式",
       "url": "https://developer.oen.tw/developers/payment-methods/",
-      "bytes": 3736
+      "bytes": 4994
     },
     {
       "path": "developers/querying.md",
       "title": "查詢與對帳",
       "url": "https://developer.oen.tw/developers/querying/",
-      "bytes": 3520
+      "bytes": 3871
     },
     {
       "path": "developers/quickstart.md",
       "title": "快速開始",
       "url": "https://developer.oen.tw/developers/quickstart/",
-      "bytes": 12262
+      "bytes": 13678
     },
     {
       "path": "developers/refunds.md",
       "title": "退款",
       "url": "https://developer.oen.tw/developers/refunds/",
-      "bytes": 3825
+      "bytes": 6029
     },
     {
       "path": "developers/saved-cards.md",
       "title": "存卡與後續扣款",
       "url": "https://developer.oen.tw/developers/saved-cards/",
-      "bytes": 4134
+      "bytes": 5943
     },
     {
       "path": "developers/subscriptions.md",
       "title": "定期定額",
       "url": "https://developer.oen.tw/developers/subscriptions/",
-      "bytes": 5652
+      "bytes": 7747
+    },
+    {
+      "path": "developers/test-cards.md",
+      "title": "測試卡號",
+      "url": "https://developer.oen.tw/developers/test-cards/",
+      "bytes": 4013
     },
     {
       "path": "developers/webhooks.md",
       "title": "付款通知（webhook）",
       "url": "https://developer.oen.tw/developers/webhooks/",
-      "bytes": 5245
+      "bytes": 19723
     },
     {
       "path": "products/embed.md",
       "title": "Embed 嵌入式付款",
       "url": "https://developer.oen.tw/products/embed/",
-      "bytes": 21503
+      "bytes": 27881
     },
     {
       "path": "products/subscription-api.md",
       "title": "Subscription API",
       "url": "https://developer.oen.tw/products/subscription-api/",
-      "bytes": 17008
+      "bytes": 19338
     },
     {
       "path": "start/choose.md",
       "title": "我該用哪一種收款方式？",
       "url": "https://developer.oen.tw/start/choose/",
-      "bytes": 2249
+      "bytes": 2247
     },
     {
       "path": "start/faq.md",
       "title": "常見問題",
       "url": "https://developer.oen.tw/start/faq/",
-      "bytes": 7158
+      "bytes": 8599
     },
     {
       "path": "start/glossary.md",
       "title": "名詞對照",
       "url": "https://developer.oen.tw/start/glossary/",
-      "bytes": 3872
+      "bytes": 3932
     }
   ]
 }

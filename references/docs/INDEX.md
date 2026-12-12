@@ -5,6 +5,7 @@
 | 章節 | 標題 | 檔案 | 網址 |
 | --- | --- | --- | --- |
 | api | 取消定期定額 | api/cancel-subscription.md | https://developer.oen.tw/api/cancel-subscription/ |
+| api | 建立換卡頁 | api/change-card-checkout.md | https://developer.oen.tw/api/change-card-checkout/ |
 | api | 建立預約定期定額 | api/checkout-schedule.md | https://developer.oen.tw/api/checkout-schedule/ |
 | api | 建立定期定額 | api/checkout-subscription.md | https://developer.oen.tw/api/checkout-subscription/ |
 | api | 建立綁卡頁 | api/checkout-token.md | https://developer.oen.tw/api/checkout-token/ |
@@ -26,6 +27,7 @@
 | developers | 環境與測試 | developers/environments.md | https://developer.oen.tw/developers/environments/ |
 | developers | 錯誤處理 | developers/errors.md | https://developer.oen.tw/developers/errors/ |
 | developers | 上線檢查清單 | developers/go-live.md | https://developer.oen.tw/developers/go-live/ |
+| developers | 電子發票號碼與狀態 | developers/invoices.md | https://developer.oen.tw/developers/invoices/ |
 | developers | 固定 IP 白名單 | developers/ip-allowlist.md | https://developer.oen.tw/developers/ip-allowlist/ |
 | developers | 單次付款 | developers/one-time.md | https://developer.oen.tw/developers/one-time/ |
 | developers | 付款方式 | developers/payment-methods.md | https://developer.oen.tw/developers/payment-methods/ |
@@ -34,6 +36,7 @@
 | developers | 退款 | developers/refunds.md | https://developer.oen.tw/developers/refunds/ |
 | developers | 存卡與後續扣款 | developers/saved-cards.md | https://developer.oen.tw/developers/saved-cards/ |
 | developers | 定期定額 | developers/subscriptions.md | https://developer.oen.tw/developers/subscriptions/ |
+| developers | 測試卡號 | developers/test-cards.md | https://developer.oen.tw/developers/test-cards/ |
 | developers | 付款通知（webhook） | developers/webhooks.md | https://developer.oen.tw/developers/webhooks/ |
 | products | Embed 嵌入式付款 | products/embed.md | https://developer.oen.tw/products/embed/ |
 | products | Subscription API | products/subscription-api.md | https://developer.oen.tw/products/subscription-api/ |
