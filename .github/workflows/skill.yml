@@ -1,0 +1,65 @@
+name: 金流文件與評測
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  schedule:
+    - cron: '17 1 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node scripts/verify.mjs
+      - run: node --test scripts/*.test.mjs
+      - name: 比對正式站的 OpenAPI 與兩份 AI 文件
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+        run: node scripts/verify.mjs --live
+      - name: 發行前驗證範例
+        if: github.ref_type == 'tag'
+        working-directory: examples/payment-starter
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm test
+          npm run demo
+          npm run test:next
+      - run: |
+          node scripts/package.mjs
+          (cd dist && sha256sum --check ./*.sha256)
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP"
+          node "$RUNNER_TEMP/oen-payment/scripts/verify.mjs"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: oen-payment
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    permissions:
+      contents: write
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: oen-payment
+          path: dist
+      - name: 以維護者核准的版本標籤發布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum --check ./*.sha256)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "應援金流 Skill $GITHUB_REF_NAME" --notes "內含收款範例與離線文件。使用前請核對 SHA-256，並閱讀 README 的升級步驟。" dist/*
