@@ -80,6 +80,7 @@ export function verifySnapshot(dir) {
 
 export function checkRubrics(root) {
   const rules=read(root,'SKILL.md')
+  requires(rules,['firstPeriodDiscount','firstPeriodAmount','首期 269 元','第二期起 299 元','逐期核對'],'首期優惠與補查')
   const {evals}=JSON.parse(read(root,'evals/evals.json'))
   const triggers=JSON.parse(read(root,'evals/trigger_eval.json'))
   assert(evals.length>=29 && new Set(evals.map(e=>e.id)).size===evals.length)

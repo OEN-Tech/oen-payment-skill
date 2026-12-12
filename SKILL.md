@@ -53,7 +53,7 @@ description: 協助串接、測試與排查應援金流（OEN Payment API）、�
 | POST 路徑 | 保存回應 `data` 欄位 | 相對於結帳頁主機的路徑 | 從呼叫起算 |
 | --- | --- | --- | --- |
 | `/checkout` | `id`、`transactionHid` | `/checkout/{id}` | 5 分鐘 |
-| `/checkout-subscription` | `id`、首期 `transactionHid` | `/checkout/subscription/{id}` | 5 分鐘 |
+| `/checkout-subscription` | `id`、首期 `transactionHid`、優惠時的 `firstPeriodAmount` | `/checkout/subscription/{id}` | 5 分鐘 |
 | `/checkout-schedule` | `id`、`subscriptionHid` | `/checkout/schedule/{id}` | 5 分鐘 |
 | `/checkout-token` | 綁卡請求 `id` | `/checkout/subscription/create/{id}` | 10 分鐘 |
 
@@ -64,7 +64,7 @@ description: 協助串接、測試與排查應援金流（OEN Payment API）、�
 
 以下 8 支支援選填 `Idempotency-Key`。上表四支 POST、`POST /token/transactions`、`POST /token/subscriptions`、`POST /refunds/{transactionHid}`、`PUT /subscriptions/{subscriptionHid}`。為每次獨立業務操作生成 1–255 個可見 ASCII 字元（不含空白），在送出前持久保存。相同商家、端點、method、路徑及 body 的同一次操作沿用原 key。不同操作不可共用固定值。`orderId` 本身不防重。沒帶 key 或超過 24 小時都不能依賴回放。
 
-- 已保存的結果可回放（`Idempotency-Replayed: true`）。四支建頁 API 已建單但回應未保存時，5 分鐘後用同 key 重送可能再建一筆。先依訂單、交易或訂閱補查。綁卡無訂單查詢可用，聯絡應援確認。取消結果不明先查訂閱。
+- 已保存的結果可回放（`Idempotency-Replayed: true`）。回放不延長原結帳頁效期，先核對原始時間與交易狀態，勿直接導轉。四支建頁 API 已建單但回應未保存時，5 分鐘後用同 key 重送可能再建一筆。先依訂單、交易或訂閱補查。綁卡無訂單查詢可用，聯絡應援確認。取消結果不明先查訂閱。
 - 422 `I0001` 核對請求差異。409 `I0002` 處理中，稍後以原 key、相同請求有限次重試，已有結果不明的扣退款先查證。兩支 token 和退款開始處理且逾 5 分鐘結果未明時可能回 409 `I0003`，用 `detail.resourceId`（P 或 S）或訂單編號查詢。
 - 409 `C026`（`PAYMENT_STATUS_UNKNOWN`、`retryable: false`）、連線中斷、逾時或 5xx 都可能已扣退款。停止自動重送，先查原交易、訂閱或訂單全部嘗試。查不到一筆不足以判定失敗。結果未明不可另換 key 或新建訂單重扣，持續不明時附交易編號與時間聯絡應援。只有確認未執行或明確失敗，才依錯誤類型及授權決定下一步。
 
@@ -77,7 +77,7 @@ description: 協助串接、測試與排查應援金流（OEN Payment API）、�
 
 | `purpose`（9 種） | 處理 |
 | --- | --- |
-| `charge` | 以 body 的 27 字元 `id` 查 `GET /transactions/{id}`。比對本地交易、`orderId`、金額與適用期數。只有回查 `charged` 或 `claimed` 且核對相符才履約。`initiated`、`charging` 留待補查，缺 `success` 不代表失敗。 |
+| `charge` | 以 body 的 27 字元 `id` 查 `GET /transactions/{id}`。比對本地交易、`orderId`、期數與該期應付金額，含首期優惠及補扣。只有回查 `charged` 或 `claimed` 且核對相符才履約。`initiated`、`charging` 留待補查，缺 `success` 不代表失敗。 |
 | `token` | 無 token 回查 API。核對簽章、原綁卡請求 `id`、`customId`、會員與成功狀態後才在後端安全保存綁卡 token。漏接且無法復原時重新綁卡。 |
 | `schedule_subscription`、`subscription_card_changed` | 分別核對排程與換卡，實際收款另看 `charge` 與查款結果。 |
 | `refund`、`invoice_issued`、`invoice_voided`（需開啟） | 用 `chargeId` 回查原交易。body 的 `id` 是事件識別碼。分別同步退款與發票狀態。 |
@@ -85,7 +85,7 @@ description: 協助串接、測試與排查應援金流（OEN Payment API）、�
 
 ## 定期定額、換卡與存卡
 
-- 信用卡每月固定金額，`numberOfPeriods` 省略時不限期，有填至少 2 期。改金額需取消後重建。指定 `paymentInterval` 或首期日選預約定期定額。預設一期失敗後狀態為 `error` 並停止後續扣款，可於 CRM 開啟符合條件者最多重扣 2 次。
+- 信用卡月費依原價 `amount` 收款。若已開通且有傳 `firstPeriodDiscount`，保存回應的 `firstPeriodAmount` 與原價，第一期按實扣額核對，後續按原價。月費 299 元折抵 10% 時，首期 269 元、第二期起 299 元。有優惠但缺實扣額先查證，無優惠時各期按原價。`numberOfPeriods` 省略時不限期，有填至少 2 期。改金額需取消後重建。指定 `paymentInterval` 或首期日選預約定期定額。預設一期失敗後狀態為 `error` 並停止後續扣款，可於 CRM 開啟符合條件者最多重扣 2 次。
 - 以 S 開頭的編號呼叫 `GET /subscriptions/{subscriptionHid}` 查訂閱明細。`GET /subscriptions` 列出商店定期購。`PUT /subscriptions/{subscriptionHid}` 用 S 編號與含 `merchantId` 的 body 取消，限 `scheduled`、`ongoing`、`retryScheduled`，取消後不能恢復。
 - `POST /subscriptions/{subscriptionHid}/change-card-checkout` 限 CyberSource 收單，除上述三種狀態外也支援 `error`。另用 `requestId` 防重，安全保存首次 `checkoutUrl`（15 分鐘）。409 `C0010` 只回原 `checkoutSessionId`、`expiresAt`，連結遺失需等到期後再用新 `requestId` 建立。換卡不改一般綁卡 token。補扣成功須另查該期 `charge`（`isRetry: true`）再延長權益。
 - 綁卡 token 與 API token 分開。`/token/transactions` 及 `/token/subscriptions` 即時首扣看 API 回應，該次不另送付款通知。`T0011` 先核對商家續扣資格，可改單次結帳。`T0012` 是該 token 不適用此商家，請在該商家重綁或走付款頁，勿直接重扣。
@@ -101,7 +101,7 @@ description: 協助串接、測試與排查應援金流（OEN Payment API）、�
 
 - 離線至少測金額不符、未簽或竄改、保存失敗、重複與亂序事件、工作重啟、漏接補查與同一筆僅履約一次。測試站使用獨立憑證與[官方測試卡](https://developer.oen.tw/developers/test-cards/)，禁止真卡。金額沒有通用成敗門檻。導回 `T0004` 指額度不足，先回查確認。3D 要看 `use3d`、網域與卡別。具交易退款權限者可在測試 CRM 對已取號且待付款的 ATM、超商交易模擬成功或失敗。
 - 上線前依[維護說明](MAINTAINERS.md)逐項核對證據，勿代填商家專案的 `oen-launch.json`。執行 `node scripts/doctor.mjs /path/to/project --production` 檢查缺項。這只驗證本機清單。正式 API 要固定出口，Serverless 可用自有 NAT。由商家在正式 CRM「應援金流設定 → 正式環境設定」提交實質交易 HTTPS 網址及最多 3 組單一公開 IP，更多或需網段洽業務。審核後從每個實際出口用獲准的查詢驗證，再切換。另確認通知網址、密鑰、付款方式、排程與告警。
-- 定期用 `GET /order/{orderId}/transactions` 補查超過 15 分鐘仍未結案的訂單。結果包含所有嘗試與各期，不保證順序。每日 `GET /transactions` 以台北建立日成對帶 `start`、`end`，原樣沿用 `page` 到 `null`。400 `V0001`（`INVALID_PAGE_TOKEN`）檢查游標，避免漏頁。列表含非 API 收款及負數調整，核對 P 編號與商家訂單。交易明細的 `transactionId` 是內部 id，`id` 為交易編號。漏單、金額不符或同一應付項目有多筆成功要告警與人工核對，勿自動重退。
+- 定期用 `GET /order/{orderId}/transactions` 補查超過 15 分鐘仍未結案的訂單。結果不保證順序或完整性。按訂閱與期數逐期核對首期實扣與後續原價，每期只履約一次。首期已付仍要查漏接的續期，缺期時另查訂閱和交易明細。每日 `GET /transactions` 以台北建立日成對帶 `start`、`end`，原樣沿用 `page` 到 `null`。400 `V0001`（`INVALID_PAGE_TOKEN`）檢查游標，避免漏頁。列表含非 API 收款及負數調整，核對 P 編號與商家訂單。交易明細的 `transactionId` 是內部 id，`id` 為交易編號。漏單、金額不符或同一應付項目有多筆成功要告警與人工核對，勿自動重退。
 
 ## 回答前最後核對
 只選本題相關的列，把條件、例外及下一步明寫在答案或程式旁。不要只指向連結。
