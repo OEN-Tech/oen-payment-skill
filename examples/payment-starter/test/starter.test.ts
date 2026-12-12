@@ -356,3 +356,66 @@ test("補回建單識別碼與操作結果須同時寫入，寫入失敗後重�
   assert.equal(report(restarted).operations[0]?.state, "recovered");
   await assert.rejects(checkout(recovered, "Recovery"));
 });
+
+for (const outcome of ["rejected", "unknown"]) {
+  test("取消遇到 " + outcome + " 時不自動重送，僅明確拒絕後可手動另開操作", async t => {
+    const { db, fake, s, c } = setup(t);
+    await checkout(s, "Cancel", true);
+    const ref = lookup(db, "Cancel").firstId!;
+    const first = { ...fake.read(ref), status: "charged" };
+    fake.save(ref, first);
+    await reconcile(s);
+    const keys: string[] = [];
+    const error = testingApi({ ...c, testing: true, token: "mock" }, async () =>
+      Response.json({ code: "V0002", message: "INVALID_STATUS", data: {} }, { status: outcome === "rejected" ? 400 : 500 }));
+    s.api = async (...args) => {
+      if (args[1] === "PUT") {
+        keys.push(args[3]!);
+        if (keys.length === 1) return error(...args);
+      }
+      return fake.api(...args);
+    };
+    await assert.rejects(manage(s, "Cancel"));
+    fake.save("m".repeat(27), { ...first, transactionId: "m".repeat(27), id: "P" + "m".repeat(16), period: 2 });
+    const result = await reconcile(s);
+    assert.equal(keys.length, 1);
+    if (outcome === "rejected") {
+      assert.deepEqual(result.pending, []);
+      assert.deepEqual(result.review, []);
+      assert.equal(report(db).grants.length, 2);
+      assert(report(db).operations.some(row => row.state === "rejected"));
+      assert.deepEqual(await manage(s, "Cancel"), { cancelled: true });
+      assert.equal(keys.length, 2);
+      assert.notEqual(keys[0], keys[1]);
+    } else {
+      assert.equal(result.pending.length, 1);
+      assert.deepEqual(result.review, ["Cancel"]);
+      assert.equal(report(db).grants.length, 1);
+      await assert.rejects(manage(s, "Cancel"));
+      assert.equal(keys.length, 1);
+    }
+  });
+}
+
+test("舊查詢晚到不覆蓋較新的發票作廢結果，允許後續重新開立", async t => {
+  const { db, s, fake, post } = setup(t);
+  await checkout(s, "Invoice");
+  const ref = lookup(db, "Invoice").firstId!;
+  const issued = { ...fake.read(ref), status: "claimed", invoice: { invoiceStatus: "issued" } };
+  fake.save(ref, issued);
+  await reconcile(s);
+  const stale: Api = async (...args) => {
+    const response = await fake.api(...args);
+    if (args[0] === "/transactions/" + ref) {
+      fake.save(ref, { ...issued, invoice: { invoiceStatus: "voided" } });
+      await post({ purpose: "invoice_voided", id: "invoice#voided", chargeId: ref });
+      assert.equal((await worker(s)).pending, 0);
+    }
+    return response;
+  };
+  await reconcile({ ...s, api: stale });
+  assert.equal(report(db).charges[0]?.invoice, "voided");
+  fake.save(ref, issued);
+  await reconcile(s);
+  assert.equal(report(db).charges[0]?.invoice, "issued");
+});

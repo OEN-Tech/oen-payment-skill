@@ -3,7 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { atomic, check, hid, order, sid, tid } from "./store.ts";
 import { confirmRefund, lookup, paid, query, refunded, subscription, type Store } from "./ledger.ts";
-import { charge, type Payload } from "./api.ts";
+import { ApiError, charge, type Payload } from "./api.ts";
 
 const amount = 300;
 function items(action: string) {
@@ -83,7 +83,17 @@ export async function manage(s: Store, id: string, changeCard = false) {
     const op = "cancel:" + sub.id;
     const r = reserve(db, op, path, { merchantId });
     check(r.fresh);
-    const result = await api(path, "PUT", { merchantId }, r.key);
+    let result: unknown;
+    try {
+      result = await api(path, "PUT", { merchantId }, r.key);
+    } catch (error) {
+      // V0002 明確拒絕這次取消。留下原操作供查核，後續手動指令仍須重新查詢訂閱。
+      if (error instanceof ApiError && error.status === 400 && error.code === "V0002") {
+        db.prepare("UPDATE operations SET op=?, state='rejected' WHERE op=? AND requestId=? AND state='pending'")
+          .run(op + ":" + r.key, op, r.key);
+      }
+      throw error;
+    }
     z.object({ id: z.literal(sub.id), status: z.literal("cancelled") }).parse(result);
     check((await subscription(s, sub.id)).status === "cancelled");
     return { cancelled: true };

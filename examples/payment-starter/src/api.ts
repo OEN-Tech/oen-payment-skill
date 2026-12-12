@@ -10,7 +10,15 @@ export const charge = z.object({
 export type Charge = z.infer<typeof charge>;
 export type Payload = Record<string, unknown>;
 export type Api = (path: string, method?: "POST" | "PUT", body?: Payload, key?: string) => Promise<unknown>;
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
+    super("HTTP " + status + " " + code);
+    this.status = status;
+    this.code = code;
+  }
+}
 
 export function testingApi(c: Config, send = fetch): Api {
   check(c.testing);
@@ -25,7 +33,7 @@ export function testingApi(c: Config, send = fetch): Api {
     const result = z.object({ code: z.string(), data: z.unknown().optional() }).safeParse(await response.json().catch(() => null));
     const code = result.success && /^[A-Z]\d{3,4}$/.test(result.data.code) ? result.data.code : "UNKNOWN";
     if (!result.success || response.status !== 200 || code !== "S0000")
-      throw new ApiError("HTTP " + response.status + " " + code);
+      throw new ApiError(response.status, code);
     return result.data.data;
   };
 }

@@ -53,6 +53,8 @@ try {
   } finally { db.close(); }
 } catch (error) {
   if (error instanceof ApiError) console.error(error.message);
-  console.error("操作未確認。請檢查指令與設定，用 status、reconcile 或測試 CRM 核對，勿換訂單重送。");
+  if (process.argv[2] === "cancel" && error instanceof ApiError && error.status === 400 && error.code === "V0002") {
+    console.error("本次取消被拒絕。請先用測試 CRM 與 reconcile 核對，確認仍有效且可取消後，才手動再次取消。");
+  } else console.error("操作未確認。請檢查指令與設定，用 status、reconcile 或測試 CRM 核對，勿換訂單重送。");
   process.exitCode = 1;
 }

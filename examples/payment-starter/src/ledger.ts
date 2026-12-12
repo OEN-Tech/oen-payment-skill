@@ -31,13 +31,15 @@ export async function subscription(s: Store, id: string) {
 }
 
 export async function query(s: Store, id: string) {
+  const invoiceBefore = s.db.prepare("SELECT invoice FROM charges WHERE tid=?").get(id)?.invoice ?? null;
   const t = charge.parse(await s.api("/transactions/" + tid.parse(id)));
   check(t.transactionId === id);
-  return t;
+  return { ...t, invoiceBefore };
 }
 
 // 交付為 SQLite 中的一筆數位權益。重複投遞、背景工作重啟與對帳共用這個交易。
-function record(db: DatabaseSync, t: Charge, deliver: boolean) {
+type ObservedCharge = Awaited<ReturnType<typeof query>>;
+function record(db: DatabaseSync, t: ObservedCharge, deliver: boolean) {
   atomic(db, () => {
     const o = lookup(db, t.orderId);
     check(o.amount === t.amount && o.action === t.action && o.firstId);
@@ -61,6 +63,8 @@ function record(db: DatabaseSync, t: Charge, deliver: boolean) {
     const old = db.prepare("SELECT * FROM charges WHERE tid=?").get(t.transactionId);
     if (old) {
       check(old.orderId === o.orderId && old.hid === t.id && old.period === period);
+      // 查詢在途時若另一工作已更新發票，舊回應不能覆蓋。重查仍可反映重新開立。
+      if (t.invoice) check(old.invoice === t.invoiceBefore || old.invoice === t.invoice.invoiceStatus);
       const rank = (status: string) => ["initiated", "charging", "failed", "charged", "claimed",
         "refunding", "refunded", "refundedPostPayout"].indexOf(status);
       if (rank(String(old.status)) > rank(t.status) || Number(old.refunded) > t.refundAmount) return;
@@ -89,7 +93,7 @@ function record(db: DatabaseSync, t: Charge, deliver: boolean) {
   });
 }
 
-async function apply(s: Store, t: Charge, deliver: boolean, checkedSub?: string | null) {
+async function apply(s: Store, t: ObservedCharge, deliver: boolean, checkedSub?: string | null) {
   if (deliver && paid(t) && t.subscriptionId) {
     // 已核對的扣款先留在帳上，取消或重複期數擋下交付時仍能依編號處理。
     record(s.db, t, false);
