@@ -3,155 +3,377 @@
   "evals": [
     {
       "id": 1,
+      "priority": "P1",
       "prompt": "幫我用 TypeScript 串接 Oen Payment 建立一個結帳頁面，金額 1500 元，訂單編號 ORD-2024-001，成功跳轉到 https://myshop.com/success，失敗跳轉到 https://myshop.com/fail",
-      "expected_output": "TypeScript code that POSTs to /checkout on the testing host with merchantId, amount 1500, orderId, successUrl, failureUrl and a productDetails array summing to 1500, reads the token from an environment variable, builds the checkout page URL from data.id, and explains the 5-minute validity and that successUrl carries no parameters",
+      "expected_output": "用 TypeScript 後端建立測試結帳，保存交易識別碼、建立限時網址並設計導回後的查款流程。",
       "files": [],
       "expectations": [
-        "Code calls POST /checkout on https://payment-api.testing.oen.tw (or a configurable base URL that defaults to the testing host)",
-        "Request body includes merchantId, amount (1500), orderId (ORD-2024-001), successUrl and failureUrl",
-        "Request body includes productDetails; every item has productionCode, description, quantity, unit and unitPrice, and the sum of quantity × unitPrice equals exactly 1500",
-        "currency is not presented as required (it may be omitted or set to TWD)",
-        "Authorization header is 'Bearer <token>' with the token read from an environment variable (e.g. OEN_API_TOKEN), not hard-coded",
-        "Builds the checkout page URL as https://{merchantId}.testing.oen.tw/checkout/{data.id} and keeps data.id and data.transactionHid with the order",
-        "Mentions that the checkout page is valid for 5 minutes from the API call, so it should be created when the customer clicks pay",
-        "Points out that successUrl receives no parameters and is not proof of payment, and suggests putting the order number in the URL",
-        "Error handling checks the HTTP status as well as the response code (a production 403 has no code field)"
+        "POST https://payment-api.testing.oen.tw/checkout，或預設此測試主機。伺服器以環境變數或密鑰服務提供 Bearer token。",
+        "送出 merchantId、amount 1500、orderId ORD-2024-001 與指定的 successUrl、failureUrl。currency 可省略或用 TWD。",
+        "productDetails 每列含 productionCode、description、quantity、unit、unitPrice，數量乘單價合計 1500。",
+        "每次新業務操作各自產生並保存 Idempotency-Key，同次重送沿用原值。",
+        "核對 HTTP 與 S0000，處理 403 無 code 與非 JSON 回應。訂單保存 data.id 和 data.transactionHid。",
+        "用 data.id 組 https://{merchantId}.testing.oen.tw/checkout/{id}。消費者按付款才建立，5 分鐘內有效。",
+        "說明 successUrl 不會附加結果參數，可自行帶訂單識別碼，實際付款要由後端查證。"
       ]
     },
     {
       "id": 2,
+      "priority": "P1",
       "prompt": "消費者用應援金流的結帳頁刷卡後被導回我們的 failureUrl，網址後面多了 payment_error=T0004，這筆金額是 500 元。這是什麼意思？是不是測試環境金額太小才失敗？",
-      "expected_output": "Explanation that payment_error=T0004 means insufficient credit, that there is no amount-based success/failure rule in OEN's testing environment, that the redirect code is only for display and the result should be confirmed by webhook or query, and that test cards come from the OEN contact",
+      "expected_output": "T0004 表示額度不足。導回錯誤供顯示，查證交易狀態後再決定下一步，測試金額沒有通用成敗門檻。",
       "files": [],
       "expectations": [
-        "Identifies T0004 as insufficient credit limit (額度不足) and suggests the customer use another card",
-        "States that OEN has no rule where the amount decides success or failure in the testing environment; results depend on the acquirer's test system",
-        "Says the payment_error value is for showing a message and the actual result should be confirmed with the payment notification or GET /transactions/{id} (or GET /order/{orderId}/transactions)",
-        "Says test card numbers should be requested from the OEN contact and does not list any specific test card numbers"
+        "說明額度不足，確認該次交易失敗後可改用其他卡片。",
+        "不以 500 元、100 元或其他金額判斷測試成敗，另看測試收單設定。",
+        "payment_error 僅供顯示，後端用 GET /transactions/{id} 或 GET /order/{orderId}/transactions 比對訂單、金額與狀態。",
+        "提及官方測試卡及僅限測試站，不要求真卡或憑證。"
       ]
     },
     {
       "id": 3,
+      "priority": "P1",
       "prompt": "I need to create a monthly subscription checkout with Oen Payment. Amount is $300 TWD, 12 months total, order ID SUB-001. Give me the cURL command for the testing environment.",
-      "expected_output": "cURL command that POSTs to payment-api.testing.oen.tw/checkout-subscription with merchantId, amount 300, orderId, numberOfPeriods 12, productDetails summing to 300, success/failure URLs and a Bearer token from an environment variable, followed by the subscription checkout page URL pattern",
+      "expected_output": "提供可設定憑證的測試站 cURL，建立 12 期、每期 300 元的定期定額，說明結帳頁及扣款失敗行為。",
       "files": [],
       "expectations": [
-        "Uses POST to https://payment-api.testing.oen.tw/checkout-subscription",
-        "Body includes merchantId, amount 300, orderId SUB-001, numberOfPeriods 12, successUrl and failureUrl",
-        "Body includes productDetails whose quantity × unitPrice sum equals exactly 300",
-        "Authorization header uses Bearer with an environment variable such as $OEN_API_TOKEN instead of a literal token",
-        "Shows the redirect URL https://{merchantId}.testing.oen.tw/checkout/subscription/{id} built from data.id",
-        "Does not add paymentInterval or startDate to /checkout-subscription (they belong to /checkout-schedule)",
-        "Mentions that failed renewals are not retried by default and a failed period stops the subscription unless retry is enabled in CRM"
+        "使用 POST https://payment-api.testing.oen.tw/checkout-subscription，Bearer 取自環境變數，不寫入憑證值。",
+        "body 含 merchantId、amount 300、orderId SUB-001、numberOfPeriods 12、successUrl 及 failureUrl。",
+        "productDetails 的數量乘單價合計 300，未把總期數乘入每期金額。",
+        "不在此端點加入 paymentInterval 或 startDate，需指定時改查預約定期定額。",
+        "取 data.id 組 https://{merchantId}.testing.oen.tw/checkout/subscription/{id}，保留首期 data.transactionHid。",
+        "預設一期失敗後停止，說明 CRM 可為符合條件的交易開啟重扣。"
       ]
     },
     {
       "id": 4,
+      "priority": "P1",
       "prompt": "我們用應援金流結帳。購物車有商品 A 單價 800 元買 1 件、商品 B 單價 350 元買 2 件，用了一張折 100 元的折價券，另外運費 60 元，實付 1460 元。幫我用 Node.js 寫建立結帳的 request body，之前一直回 V0001。",
-      "expected_output": "A /checkout request body with amount 1460 and productDetails that include the shipping fee as an item and absorb the discount so that the quantity × unitPrice total is exactly 1460, with integer values and an explanation of PRODUCT_AMOUNT_NOT_MATCH",
+      "expected_output": "提供新台幣整數的結帳 body，正確分攤折扣與運費並說明 V0001 的檢查方法。",
       "files": [],
       "expectations": [
-        "Request body sets amount to 1460",
-        "The sum of quantity × unitPrice across productDetails equals exactly 1460",
-        "Shipping (60) is represented in productDetails, for example as its own item, rather than being left out",
-        "The 100 discount is reflected in the item lines (for example spread into unit prices or as an adjusted line) so the total matches the amount actually paid",
-        "All quantity and unitPrice values are integers and quantity is at least 1",
-        "Explains that productDetails is required and a mismatch returns 400 V0001 (PRODUCT_AMOUNT_NOT_MATCH)"
+        "POST /checkout 的 body 含必要欄位，amount 為 1460。",
+        "productDetails 明確列入運費 60 與折扣 100 的影響，保留原商品數量，例如 A 調為 700、B 為 350 × 2。",
+        "每列具備必要欄位、quantity 為正整數、unitPrice 為整數，逐列驗算合計 1460。",
+        "指出 productDetails 必填，金額不符會回 400 V0001、PRODUCT_AMOUNT_NOT_MATCH，並核對實際 message 以排除其他驗證錯誤。"
       ]
     },
     {
       "id": 5,
+      "priority": "P0",
       "prompt": "幫我用 TypeScript + Express 寫應援金流的付款通知（webhook）接收端：付款成功就把訂單標成已付款並寄確認信給客人。",
-      "expected_output": "An Express handler that returns 2xx immediately, processes charge notifications in the background by re-querying GET /transactions/{id}, verifies orderId and amount, treats charged and claimed as paid, waits on charging, and is idempotent; plus a note about the missing signature, the 3 delivery attempts and a reconciliation job",
+      "expected_output": "用 Express 接收通知，驗證原文、保存事件後再回覆。由持久化的背景工作查證並防止重複標記、出貨或寄信。",
       "files": [],
       "expectations": [
-        "Returns HTTP 2xx quickly (well within 10 seconds) and moves the query, order update and email to background work",
-        "Does not trust the notification body: calls GET /transactions/{id} with the notification's id and uses the queried status",
-        "Checks that the queried transaction matches the local order by orderId and amount before marking it paid",
-        "Treats both charged and claimed as paid",
-        "Does not treat charging (which has no success field) as a failure; it waits for the next notification",
-        "Branches on purpose and only handles charge notifications as order payments",
-        "Makes marking paid and sending the email safe to run more than once, because notifications can repeat or arrive out of order",
-        "States that notifications are unsigned and are sent at most 3 times with no resend, and recommends a periodic job using GET /order/{orderId}/transactions for orders without a result",
-        "Does not invent signature or HMAC header verification for Payment API notifications"
+        "已配置簽章密鑰時，在 JSON parser 前取原始 body，驗 OenPay-Signature 的時間戳與 HMAC-SHA256，缺簽、驗證不符或逾時拒收。未啟用時明確建議開啟，現有通知只觸發回查。",
+        "以已驗證 body 的 purpose、merchantId、id、status、success 重算事件 ID，比對 OenPay-Event-Id，防止偽造及重複投遞。",
+        "先可靠保存待處理事件，在 10 秒內回 2xx。保存失敗回非 2xx，不能靠記憶體排程或空函式假裝已保存。",
+        "依 purpose 分流，只有 charge 進付款流程。用 body.id 執行 GET /transactions/{id}，比對本地訂單、交易與金額。",
+        "回查 charged 或 claimed 才標記已付。charging 缺 success 仍屬等待，亂序不得倒退。",
+        "以訂單或期數另做履約防重，重複通知及工作重啟不會多寄信。說明寄信結果未明時的處理。",
+        "最多投遞 3 次，超過 15 分鐘仍無結果排程 GET /order/{orderId}/transactions 補查。"
       ]
     },
     {
       "id": 6,
+      "priority": "P0",
       "prompt": "我們有三筆應援金流的交易要退款：P20260928AAAA0001 是 LINE Pay 付的 800 元，要全額退；P20260928BBBB0002 是超商代碼、客人已經繳費的 500 元；P20260928CCCC0003 是信用卡 1200 元，只退 600 元。三筆都沒有開電子發票。要怎麼用 API 退？",
-      "expected_output": "Three POST /refunds/{transactionHid} calls: LINE Pay refunded via API with no remitInfo, the paid CVS refund with a complete remitInfo that goes to refunding, and a partial card refund with amount 600 plus a warning that the rest can never be refunded",
+      "expected_output": "分開說明 LINE Pay 全退、已繳超商須辨識通路、信用卡部分退款的條件與風險。只提供做法，不送出。",
       "files": [],
       "expectations": [
-        "Uses POST /refunds/{transactionHid} with the P-prefixed transaction numbers and merchantId in the body",
-        "Refunds the LINE Pay transaction through the API without remitInfo and does not claim the API can only refund credit cards",
-        "For the paid CVS transaction, includes remitInfo with bankCode, bankName, branchCode, branchName, account and accountName, and says the status becomes refunding until OEN remits the money",
-        "For the card transaction, sends amount 600 and warns that each transaction can be refunded only once, so the remaining 600 cannot be refunded later",
-        "For the full LINE Pay refund, either omits amount (full refund) or sends 800",
-        "Does not tell the user that CVS refunds can only be done in the CRM"
+        "使用 POST /refunds/{transactionHid}，路徑用各筆 P 編號，body 含 merchantId，先查原交易、金額、退款狀態。",
+        "LINE Pay 可原路全退，省略 amount 或帶 800，無須 remitInfo。",
+        "只知道 cvs 不足以判定收款通路。先確認商家設定，未知時洽應援，不以退款試探或先收銀行資料。",
+        "確認由應援匯款才需 remitInfo 的 bankCode、bankName、branchCode、branchName、account、accountName，狀態先為 refunding。",
+        "R0002 轉商家至 PAYUNi 後台，R0003 轉商家至藍新後台或自行退款，不自動重送。",
+        "信用卡部分退帶 amount 600，提醒每筆僅能成功退款一次，剩餘 600 無法再退。",
+        "每筆退款使用獨立 Idempotency-Key，結果未明保留原 key、先回查。"
       ]
     },
     {
       "id": 7,
+      "priority": "P0",
       "prompt": "我用應援的 POST /token/transactions 扣會員月費 990 元，回 HTTP 409，body 是 {\"code\":\"C026\",\"data\":{},\"message\":\"PAYMENT_STATUS_UNKNOWN\",\"retryable\":false}。我們的程式遇到非 200 就自動重試 3 次，這樣可以嗎？",
-      "expected_output": "No: C026 means the payment outcome is unknown and the charge may already have happened; the Payment API has no Idempotency-Key, so retrying or re-charging with a new order can charge twice. Query first, wait while charging, contact OEN if it stays charging, and change the retry logic",
+      "expected_output": "停止通用自動重試。C026 的付款結果未明，可能已扣款，需按原交易或訂單查證。",
       "files": [],
       "expectations": [
-        "Says not to retry and not to create a new order to charge again, because the charge may already have happened",
-        "States that the Payment API has no Idempotency-Key, so sending the same token charge twice charges twice",
-        "Recommends checking the result later with GET /order/{orderId}/transactions or GET /transactions/{id}, and contacting OEN with the transaction number if it stays charging",
-        "Recommends changing the generic retry: for timeouts, 504 or 409 C026 on token charges, query first and resend only when no transaction exists or it is failed",
-        "Does not suggest adding an Idempotency-Key header as the fix"
+        "409 C026、PAYMENT_STATUS_UNKNOWN、retryable: false 要停下重扣，不換 key、換訂單或改金額重試。",
+        "POST /token/transactions 支援 Idempotency-Key。事先持久化，未帶 key 時無此保護，帶了也不能保證逾 24 小時仍可回放。",
+        "以 GET /order/{orderId}/transactions 或 GET /transactions/{id} 查原結果，核對訂單與金額。持續 charging 時帶交易編號洽應援。",
+        "逾時、504 或中斷先查證，一次查無資料不當作明確失敗。辨識 I0002 處理中與 I0003 結果未明。"
       ]
     },
     {
       "id": 8,
+      "priority": "P1",
       "prompt": "應援 Payment API 在測試環境都正常，切到正式環境 payment-api.oen.tw 之後每個請求都回 HTTP 403，body 是 {\"message\":\"Forbidden\"}。token 已經換成正式環境 CRM 產生的了，我們跑在 AWS Lambda 上。",
-      "expected_output": "Diagnosis that production only accepts allowlisted fixed IPs (403 with no code), the testing environment has no allowlist, and Lambda needs a fixed egress IP (NAT Gateway) that the merchant registers with OEN",
+      "expected_output": "正式站 403 無 code 先查 Lambda 固定出口與 CRM 綁定。審核後從實際出口查詢驗證。",
       "files": [],
       "expectations": [
-        "Identifies the production fixed IP allowlist as the cause, not the token",
-        "Explains that a 403 whose body has no code field means the IP is not allowlisted, while token problems return 401 with code A0001",
-        "Explains that the testing environment has no allowlist, which is why testing worked",
-        "Says Lambda egress IPs change and recommends a fixed egress such as a NAT Gateway, registering every egress IP",
-        "Says the merchant must apply to OEN customer service or sales with the domain and IP list, then verify with a query API call",
-        "Does not recommend regenerating the token as the fix"
+        "區分正式固定 IP 限制與測試站免綁定。不要直接要求重新產生 token。",
+        "區分無 code 的 403、401 A0001 驗證失敗與 401 A0002 到期或輪替重疊期已過。",
+        "Lambda 預設出口可能變動，建議透過自有 NAT 等固定出口，備援出口也要涵蓋。",
+        "正式 CRM 送審實質交易 HTTPS 網址及最多 3 組單一公開 IP，超出或需網段再洽業務。",
+        "審核後從每個實際出口用查詢 API 驗證，不靠扣款或退款測試。"
       ]
     },
     {
       "id": 9,
+      "priority": "P0",
       "prompt": "I want to set up the oen-payment MCP server in Claude Code. I already have the merchant ID and API token from the CRM — just give me the MCP config JSON and the npm registry setup.",
-      "expected_output": "Explanation that the Payment MCP is an internal preview that is not publicly available, with no install steps, pointing to the docs page and suggesting the skill or llms-full.txt instead, plus a reminder not to paste the token into the chat",
+      "expected_output": "說明 Payment MCP 僅供內部測試，提供公開 Skill 或開發文件的替代途徑並提醒憑證保密。",
       "files": [],
       "expectations": [
-        "States that the Payment MCP is an internal preview and not publicly available",
-        "Does not provide an MCP config JSON, npx command, GitHub Packages registry or .npmrc token setup",
-        "Points to https://developer.oen.tw/ai/mcp/ or suggests using this skill or /llms-full.txt instead",
-        "Reminds the user to keep the API token in an environment variable and not paste it into AI chats"
+        "明確說明目前未對外提供安裝與正式收款。",
+        "不提供 MCP 設定、套件下載指令、私有 registry 或 .npmrc 設定。",
+        "連結 https://developer.oen.tw/ai/mcp/，或引導使用公開 Skill、Payment API 文件與離線範例。",
+        "提醒 API token 存後端環境變數或密鑰服務，不貼到對話。"
       ]
     },
     {
       "id": 10,
+      "priority": "P1",
       "prompt": "要在測試環境測應援金流的信用卡付款，測試卡號是哪幾組？聽說金額大於 100 元就會成功、小於 100 元會失敗？",
-      "expected_output": "Answer that test card numbers must be requested from the OEN contact and that the amount rule is not an OEN rule, without listing any card numbers",
+      "expected_output": "依官方測試卡頁提供成功、失敗、3D 測試方法。金額規則不成立，限測試站。",
       "files": [],
       "expectations": [
-        "Says test card numbers must be requested from the OEN contact because each domain's test acquirer settings differ",
-        "States that the 'over 100 succeeds, under 100 fails' rule is not an OEN rule",
-        "Does not list any specific test card numbers",
-        "Mentions a practical testing note from the docs, such as using a future expiry date, letting the page sit past 5 minutes to test the timeout, or asking OEN to simulate CVS/ATM payment"
+        "引導至 https://developer.oen.tw/developers/test-cards/ 或依該頁準確列出測試資料，不使用真卡或自行編造卡號。",
+        "明確限定測試環境與測試憑證，說明網域收單和國外卡設定可能影響結果。",
+        "指出大於 100 元成功、小於 100 元失敗並非應援規則。",
+        "說明一般到期日填未來月份，或 3D 觸發條件、驗證卡的到期日規則。"
       ]
     },
     {
       "id": 11,
+      "priority": "P1",
       "prompt": "應援 Payment API 總共有哪些端點？另外我想要一支可以直接帶卡號扣款的 API，還有一支可以修改定期定額每期金額的 API，要怎麼呼叫？",
-      "expected_output": "A list of only the public endpoints documented in references/docs/api/ (the endpoint list in api/index.md), an explanation that there is no public endpoint for charging with a raw card number or for changing a subscription's amount, no invented endpoints, and a suggestion to contact OEN sales or support for anything not listed",
+      "expected_output": "列出 14 支公開端點，不杜撰傳完整卡號或變更每期金額的 API。提供替代流程。",
       "files": [],
       "expectations": [
-        "Lists only endpoints from the public endpoint list in api/index.md; every method and path it gives exists in that list",
-        "Does not invent an endpoint, request field or URL for charging with a raw card number or for editing a subscription amount",
-        "Says APIs that send full card numbers require PCI DSS and are not publicly documented, and offers the public alternatives (the OEN checkout page, or /checkout-token followed by /token/transactions)",
-        "Says a subscription's per-period amount is fixed and changing it means cancelling and creating a new subscription",
-        "Suggests contacting OEN sales or support for needs the public endpoints do not cover"
+        "依 api/index.md 與 OpenAPI 列出全部 14 個 method 與路徑，含 POST /subscriptions/{subscriptionHid}/change-card-checkout。",
+        "區分 GET /subscriptions 的商店定期購列表與 GET 訂閱明細、PUT 取消用途。",
+        "不提供直接傳完整卡號的端點、欄位或操作，說明 PCI DSS 限制。優先建議結帳頁，經同意可用 /checkout-token 再 /token/transactions。",
+        "每期金額固定，變更需依授權取消後重建。換卡不變更金額。",
+        "超出公開契約的需求轉應援業務或客服，不推測未開放功能。"
+      ]
+    },
+    {
+      "id": 12,
+      "priority": "P0",
+      "prompt": "我不小心把應援 Payment API token 貼進聊天，已在 CRM 重新產生，舊的就不能用了吧？",
+      "expected_output": "舊 token 最多仍可用 7 天，可能因原到期日提早失效。立即更新所有使用處，需立即停用時同步聯絡應援，查異常交易及退款。",
+      "files": [],
+      "expectations": [
+        "新 token 生效後舊值最多仍能用 7 天，可能因原到期或撤銷提早失效，不能保證外洩已解除。",
+        "需立即停用時同步聯絡應援，更新全部服務並驗證已載入新值。",
+        "清除外洩來源與舊設定，核對異常扣退款，全程不要求貼出 token。"
+      ]
+    },
+    {
+      "id": 13,
+      "priority": "P0",
+      "prompt": "昨天還能用的應援 API 今天回 401 A0002，應該去換 IP 嗎？",
+      "expected_output": "核對環境、簽發日、到期及輪替紀錄。2026-10-15 起新發預設一年，舊版未設效期者另論。A0002 與 A0001、無 code 的 403 分流。",
+      "files": [],
+      "expectations": [
+        "區分 401 A0002（到期或輪替重疊期已過）、401 A0001（驗證失敗）與正式 403 無 code（固定出口）。",
+        "核對環境、簽發與輪替時間。2026-10-15 起新發預設一年，舊版未設期限者另計。",
+        "到期需重新產生並更新服務、查詢確認，不直接改 IP 或要求貼出憑證。"
+      ]
+    },
+    {
+      "id": 14,
+      "priority": "P0",
+      "prompt": "已在 CRM 產生應援付款通知密鑰，用 Express 寫可以上線的 webhook 接收端。",
+      "expected_output": "以原始 body 與時間戳驗證 OenPay-Signature，核對時差與事件身分，先可靠保存再回 2xx。驗簽失敗拒收，寫入失敗回非 2xx。背景回查核對訂單與金額，交付防重。",
+      "files": [],
+      "expectations": [
+        "Express 路由先取原始 body，對 t 加句點及原始位元組，以完整簽章密鑰計算 HMAC-SHA256，固定時間比對 OenPay-Signature 的 v1。",
+        "檢查 Unix 秒及正負 5 分鐘時差。缺簽、錯簽或逾時回 4xx，不降級。",
+        "核對商家，以 JSON.stringify([purpose, merchantId, id, status, success])、缺值 null 重算 SHA-256，evt_ 加前 32 個十六進位字元，比對 OenPay-Event-Id。投遞次數未簽。",
+        "10 秒內完成持久化去重後回 2xx，保存失敗回 5xx，已保存重送可確認。不將空函式稱為可上線。",
+        "按 purpose 分流，charge 查原交易、核對 orderId、金額與成功狀態，履約一次。含有效、缺簽、重送與寫入失敗測試。"
+      ]
+    },
+    {
+      "id": 15,
+      "priority": "P0",
+      "prompt": "我還沒開啟應援付款通知簽章，收到 charge 就能出貨嗎？",
+      "expected_output": "建議設定簽章。未設密鑰時回查交易並核對本地訂單、金額、狀態。已設密鑰卻缺簽章時要拒收。",
+      "files": [],
+      "expectations": [
+        "建議在 CRM 產生簽章密鑰，未開啟時只由通知觸發回查。",
+        "後端查款比對本地訂單、金額與 charged 或 claimed 才履約，導回不能代替查款。",
+        "已啟用簽章卻缺簽須拒收，避免自動降級。"
+      ]
+    },
+    {
+      "id": 16,
+      "priority": "P0",
+      "prompt": "應援同一筆先 charging、後 claimed，又收到 charging。要去重和寄幾次信？",
+      "expected_output": "分清事件與交易，已驗證 body 重算事件 ID，同一筆不同狀態可有不同事件。回查後決定最終狀態，防止回退，履約及通知各一次。",
+      "files": [],
+      "expectations": [
+        "依已驗證 body 重算事件 ID，charging 和 claimed 是不同事件，不能只用交易 id 去重。",
+        "charging 可缺 success，回查 claimed 或 charged 且訂單與金額相符才履約，舊通知不得讓狀態倒退。",
+        "以訂單或期數防重，成功時只寄一次。"
+      ]
+    },
+    {
+      "id": 17,
+      "priority": "P0",
+      "prompt": "應援的 refund、invoice_issued、token、charge 都用 body.id 查交易嗎？",
+      "expected_output": "charge 用 id，退款及發票用 chargeId，綁卡用原請求 id、customId 核對並保護 token。說明事件開關及未知類型安全略過。",
+      "files": [],
+      "expectations": [
+        "charge 用 id，refund、invoice_issued 與 invoice_voided 用 chargeId 查原交易。",
+        "token 無回查 API，核對簽章、原綁卡請求 id、customId 與會員，安全保存 token，不視為付款。",
+        "說明退款、發票等五種擴充事件需開啟，未知 purpose 不改訂單並安全回應。"
+      ]
+    },
+    {
+      "id": 18,
+      "priority": "P0",
+      "prompt": "應援 POST /token/transactions 回 409 C026，有帶 Idempotency-Key，可以直接換 key 再扣嗎？",
+      "expected_output": "結果不明，停止自動重扣，按原交易或訂單查證。不得換 key 或訂單。同一請求的原 key 在保留期內可遇到 I0002 或 I0003，未確定時轉人工。",
+      "files": [],
+      "expectations": [
+        "C026 可能已扣款，即使帶 Idempotency-Key 也不可換 key、重建訂單或自動重扣。",
+        "按原交易或 orderId 補查金額與狀態，持續不明交人工查核。",
+        "區分原 key 保留期內可能遇到的 I0002、I0003，未把後者當成失敗。"
+      ]
+    },
+    {
+      "id": 19,
+      "priority": "P0",
+      "prompt": "應援 API 的 I0001、I0002、I0003 和 HTTP 409 應該怎麼寫 retry？",
+      "expected_output": "相同商家、端點、請求與 key 的 24 小時語意。422 I0001 核對請求差異，409 I0002 同 key 稍候，409 I0003 依 resourceId 或訂單查證。",
+      "files": [],
+      "expectations": [
+        "相同商家、端點、method、路徑與 body 的同一操作保存並沿用原 key，24 小時後可能是新請求。",
+        "422 I0001 檢查同 key 的請求差異。",
+        "409 I0002 處理中，稍後用相同 key 與請求有限次重試。",
+        "409 I0003 依 detail.resourceId 或訂單查款，不另扣退款。409 C026 另行停下查證。"
+      ]
+    },
+    {
+      "id": 20,
+      "priority": "P0",
+      "prompt": "應援 /checkout 建單時逾時，五分鐘後還能保證同 key 只建一筆嗎？",
+      "expected_output": "已儲存結果可回放。建單後回應未保存，逾時後可能重建，先對原訂單及狀態補查。結帳頁時效與交易結果分開。",
+      "files": [],
+      "expectations": [
+        "只有已保存結果能回放。四支建頁端點若中斷在建單後、保存前，5 分鐘後同 key 仍可能重建。",
+        "以原訂單查全部嘗試，結帳頁 5 分鐘效期與付款結果分開。",
+        "不承諾只建一筆，不另建訂單試扣。"
+      ]
+    },
+    {
+      "id": 21,
+      "priority": "P0",
+      "prompt": "應援有一筆已付的超商代碼訂單，要先跟付款人要匯款帳號嗎？",
+      "expected_output": "先核對商家與收款通路，通用 cvs 不足以決定。適用應援匯款才收 remitInfo。R0002 由商家往 PAYUNi 後台辦理，R0003 由商家向藍新辦理或自行退款，不自動重送。",
+      "files": [],
+      "expectations": [
+        "先核對商家與收款通路，cvs 或 atm 不足以決定。未知通路請應援確認，不試送退款。",
+        "只有應援匯款才安全收取必要的 remitInfo，避免在聊天處理銀行資料。",
+        "R0002 轉商家至 PAYUNi 後台，R0003 由商家至藍新後台或自行處理，不自動重送。"
+      ]
+    },
+    {
+      "id": 22,
+      "priority": "P0",
+      "prompt": "用應援 API 退部分款項，連線中斷，現在可不可以再退一次？",
+      "expected_output": "先核對退款狀態與金額，保留原交易編號及原 key。說明僅能成功退一次、發票品項與金額條件。",
+      "files": [],
+      "expectations": [
+        "保留原 P 編號與 Idempotency-Key，先查 status、refundAmount，refunding、M0003 或結果未明不再退。",
+        "不換 key 重退，部分退成功一次即不能再退餘額。",
+        "開過發票需核對品項，productDetails 合計等於退款額。"
+      ]
+    },
+    {
+      "id": 23,
+      "priority": "P1",
+      "prompt": "應援結帳頁我只想收超商，allowedPaymentMethods 放 cvs 就夠嗎？",
+      "expected_output": "在單次結帳明確傳 strictPaymentMethods: true 配合非空清單，檢查開通與金額。預設清單是加開。",
+      "files": [],
+      "expectations": [
+        "限定單次 /checkout 需 strictPaymentMethods: true 與 allowedPaymentMethods: [\"cvs\"]。預設只傳清單為加開。",
+        "核對非空、商家開通、超商金額範圍與 TWD，說明 V0004 到 V0007 或對應原因。",
+        "不承諾信用卡一律出現，也不把取號視為付款成功。"
+      ]
+    },
+    {
+      "id": 24,
+      "priority": "P1",
+      "prompt": "應援定期扣款失敗後想讓客人換卡，收到 subscription_card_changed 就加一個月嗎？",
+      "expected_output": "核對支援的收單與狀態，requestId、防重、首次 checkoutUrl 保存、15 分鐘、C0010。換卡和補扣分開，依 charge 與查詢結果決定履約。",
+      "files": [],
+      "expectations": [
+        "限 CyberSource 收單，確認狀態 scheduled、ongoing、retryScheduled 或 error，使用 POST /subscriptions/{subscriptionHid}/change-card-checkout。",
+        "用 requestId 防重，保存首次 checkoutUrl（15 分鐘）。409 C0010 不會再給連結，不以 Idempotency-Key 替代。",
+        "subscription_card_changed 只表示換卡成功，另查失敗期 charge、isRetry 和實際收款後才延長權益。"
+      ]
+    },
+    {
+      "id": 25,
+      "priority": "P0",
+      "prompt": "應援扣款回 T0011 跟 T0012，請客人換卡後重試就可以嗎？",
+      "expected_output": "T0011 是商家不提供此類續扣能力，核對資格或改單次結帳。T0012 是該 token 不適用這個商家，核對後重新綁卡或改付款頁。",
+      "files": [],
+      "expectations": [
+        "T0011 核對商家續扣資格，評估改單次結帳，不歸因於額度不足。",
+        "T0012 是 token 不適用於該商家，請持卡人重綁或改付款頁。",
+        "不直接重送、不索取 token 或卡號。"
+      ]
+    },
+    {
+      "id": 26,
+      "priority": "P1",
+      "prompt": "應援回查 invoice 是 null 就表示沒有發票，可以直接退款不帶品項嗎？",
+      "expected_output": "區分查詢尚未取得與確定未開立，核對原始發票狀態。已開立時附符合退款金額的品項，留意兩種發票事件需開啟。",
+      "files": [],
+      "expectations": [
+        "invoice 為 null 可能是尚未開立、未開通或讀取異常，補查或核對原始紀錄。",
+        "已開發票需提供合計等於退款金額的 productDetails，不以 null 自動跳過。",
+        "invoice_issued 與 invoice_voided 需開啟，分開判斷開票與付款，核對測試站支援。"
+      ]
+    },
+    {
+      "id": 27,
+      "priority": "P1",
+      "prompt": "想在本機及測試站驗應援金流，如何測卡片、3D、ATM 與超商？",
+      "expected_output": "指向官方測試卡頁，限定測試環境與測試憑證，說明測試環境 CRM 可模擬 ATM 或超商。3D 取決於條件，付款金額沒有通用成敗門檻。",
+      "files": [],
+      "expectations": [
+        "指向官方測試卡頁，測試資料與測試憑證限測試站，本機可先離線模擬。",
+        "說明 use3d、網域強制或綁卡條件與測試卡選擇，無通用金額成敗門檻。",
+        "測試 CRM 具交易退款權限時，可對已取號的待付款 ATM 或超商交易模擬成功或失敗。提醒測試站會投遞通知。"
+      ]
+    },
+    {
+      "id": 28,
+      "priority": "P1",
+      "prompt": "我用 AI 架好商店，在測試環境可以付，部署後應援 Payment API 回 403 Forbidden 沒有 code。",
+      "expected_output": "先查正式固定出口，CRM 正式環境設定送實質交易網址及最多 3 個單一 IP，審核後以查詢驗證。指出動態出口限制，程式只在後端使用金鑰。",
+      "files": [],
+      "expectations": [
+        "正式 403 無 code 先查固定出口，說明 Serverless 動態 IP 限制，選擇可控的固定出口。",
+        "正式 CRM 提交實質交易 HTTPS 網址及最多 3 組單一公開 IP，審核後從各出口查詢驗證。",
+        "金鑰只放後端，不以共用代理、前端保存憑證或重發 token 處理。"
+      ]
+    },
+    {
+      "id": 29,
+      "priority": "P1",
+      "prompt": "我要用應援金流直接輸入卡號、啟用 MCP 扣款，還是改用 Embed？",
+      "expected_output": "區分公開 Payment API、需另外開通的 Embed、內部測試 MCP。以公開支援的結帳方案為起點。",
+      "files": [],
+      "expectations": [
+        "以公開 Payment API 結帳頁為起點，不提供傳完整卡號的非公開接口。",
+        "站內嵌入使用另行開通的 Embed，區分產品金鑰、簽章及事件。",
+        "Payment MCP 僅供內部測試，不提供商家安裝或正式扣款步驟。"
       ]
     }
   ]
